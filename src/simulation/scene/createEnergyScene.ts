@@ -15,15 +15,17 @@ import { Kit, disposeTree, mergeStatic } from './kit'
 import { LINES } from './layout'
 import { createTerrain } from './terrain'
 import { createVegetation } from './vegetation'
+import type { HotspotId } from '../impact/benefits'
+import { createImpactLayer } from '../impact/impactLayer'
 
-export interface SceneState { model:SimulationModel; sources:SourceToggles; layers:LayerToggles; reducedMotion:boolean }
-export interface EnergyScene { update(state:SceneState):void; zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; dispose():void }
+export interface SceneState { model:SimulationModel; sources:SourceToggles; layers:LayerToggles; reducedMotion:boolean; impact?:{ visible:boolean; active:HotspotId | null } }
+export interface EnergyScene { update(state:SceneState):void; zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void; dispose():void }
 
 const HOME = { target:new THREE.Vector3(0, .5, 2), offset:new THREE.Vector3(1, .98, 1.08).normalize().multiplyScalar(140), zoom:1 }
 // Leaves room above and below the diorama for the site chip, camera toolbar and legend strip.
 const VIEW = { halfWidth:56, halfHeight:41 }
 
-export function createEnergyScene(container:HTMLElement, options:{ onContextLost?:() => void } = {}):EnergyScene {
+export function createEnergyScene(container:HTMLElement, options:{ onContextLost?:() => void; onHotspot?:(id:HotspotId) => void } = {}):EnergyScene {
   const small = container.clientWidth < 700
   const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2))
@@ -84,13 +86,17 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   let dirty = true, lastDrawn = 0
   controls.addEventListener('change', () => { dirty = true })
 
+  // Community Impact: pins, click-to-explain picking, highlight ring and illustrative people (see ../impact).
+  const impact = createImpactLayer({ container, canvas:renderer.domElement, camera, scene, onSelect:id => options.onHotspot?.(id) })
+  scene.add(impact.group)
+
   // Sizing.
   const resize = () => {
     const width = Math.max(1, container.clientWidth), height = Math.max(1, container.clientHeight), aspect = width / height
     const halfWidth = Math.max(VIEW.halfWidth, VIEW.halfHeight * aspect), halfHeight = halfWidth / aspect
     Object.assign(camera, { left:-halfWidth, right:halfWidth, top:halfHeight, bottom:-halfHeight })
     camera.updateProjectionMatrix()
-    renderer.setSize(width, height, false); labels.setSize(width, height)
+    renderer.setSize(width, height, false); labels.setSize(width, height); impact.setSize(width, height)
     renderer.domElement.style.width = `${width}px`; renderer.domElement.style.height = `${height}px`
   }
   const observer = new ResizeObserver(() => { resize(); dirty = true }); observer.observe(container); resize()
@@ -120,6 +126,7 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
     geothermal.group.visible = model.source === 'geothermal' && sources.geothermal
     battery.group.visible = layers.battery; community.group.visible = layers.community
     labels.domElement.style.display = layers.labels ? '' : 'none'
+    impact.setState({ visible:next.impact?.visible ?? false, active:next.impact?.active ?? null, source:model.source, community:layers.community, sources, onHold:!model.result.feasible })
     const arid = model.site.elevation_m < 1000
     terrain.setClimate(arid ? 'arid' : 'highland'); vegetation.highland.visible = !arid; vegetation.arid.visible = arid
     community.setDensity(model.site.population_density_km2)
@@ -200,6 +207,7 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
       battery.update(dt, model.illustrative.battery, animate)
       dataCentre.update(dt, time, { modules:model.illustrative.modules, load:model.itLoadKw, supply:model.illustrative.supply, shortfall:model.illustrative.shortfall, animate })
       community.zone.opacity = .08 + .22 * model.illustrative.community
+      impact.update(dt, time, animate)
     }
     terrain.update(time)
     for (const f of allFlows) f.update(dt, animate)
@@ -212,7 +220,7 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
       if (tween.t >= 1) tween = null
     }
     controls.update()
-    renderer.render(scene, camera); labels.render(scene, camera)
+    renderer.render(scene, camera); labels.render(scene, camera); impact.render(camera)
   }
   render()
 
@@ -222,16 +230,24 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
     moveTo(controls.target.clone().add(offset), controls.target.clone(), camera.zoom)
   }
   const resetView = () => moveTo(HOME.target.clone().add(HOME.offset), HOME.target.clone(), HOME.zoom)
+  /** Glides to a Community Impact hotspot at the current viewing angle. `shift` (px) moves it left/up on screen, clear of the panel. */
+  const focusOn = (id:HotspotId, shift = { x:0, y:0 }) => {
+    const zoom = Math.max(camera.zoom, 1.9), worldPerPx = (camera.right - camera.left) / zoom / Math.max(1, container.clientWidth)
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+    const target = impact.anchor(id).addScaledVector(right, shift.x * worldPerPx).addScaledVector(up, -shift.y * worldPerPx)
+    moveTo(target.clone().add(camera.position.clone().sub(controls.target)), target, zoom)
+  }
   const dispose = () => {
     cancelAnimationFrame(frame)
     observer.disconnect()
     container.removeEventListener('keydown', onKey)
     renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
     controls.stopListenToKeyEvents(); controls.dispose()
+    impact.dispose()
     disposeTree(scene)
     sun.shadow.map?.dispose()
     renderer.renderLists.dispose(); renderer.dispose(); renderer.forceContextLoss()
     renderer.domElement.remove(); labels.domElement.remove()
   }
-  return { update, zoomBy, rotateBy, resetView, dispose }
+  return { update, zoomBy, rotateBy, resetView, focusOn, dispose }
 }
