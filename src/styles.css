@@ -183,3 +183,20 @@ h1,h2,h3,h4,p{margin:0}
 .fleet-bar span{display:block;height:100%}
 .fleet-summary p{margin-top:8px;font-size:11px;line-height:1.5;color:var(--foreground)}
 .fleet-summary small{display:block;margin-top:4px;font-size:10px;color:var(--coral)}
+
+/* Consultant Copilot (local, bottom-left) */
+.consult-toggle{position:fixed;bottom:16px;left:16px;z-index:1001;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:0;background:var(--primary);color:var(--primary-foreground);font-size:13px;font-weight:600;box-shadow:0 6px 16px rgba(21,128,61,.3)}
+.consult-toggle:hover{background:var(--primary-hover)}
+.consult-card{position:fixed;bottom:16px;left:16px;z-index:1001;width:320px;max-height:70vh;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 25px rgba(6,78,59,.18)}
+.consult-head{display:flex;justify-content:space-between;align-items:center}
+.consult-head b{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--foreground)}
+.consult-log{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:120px;max-height:320px;padding-right:2px}
+.bubble{max-width:92%;padding:8px 11px;border-radius:10px;font-size:12px;line-height:1.5}
+.bubble.bot{background:var(--card);border:1px solid var(--border);color:var(--foreground);align-self:flex-start}
+.bubble.user{background:var(--primary);color:#fff;align-self:flex-end}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--border);background:var(--background);color:var(--primary);font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px}
+.chip:hover{background:var(--card)}
+.consult-input{display:flex;gap:6px;align-items:center}
+.consult-input input{flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-size:12px}
+.consult-input input:focus{outline:2px solid var(--ring);outline-offset:0}

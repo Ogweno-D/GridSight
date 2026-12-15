@@ -4,6 +4,7 @@ import L from 'leaflet'
 import { Home, PanelRight, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import LogoMark from '../components/LogoMark'
+import ConsultantChat from '../components/ConsultantChat'
 import SiteDetailDrawer from '../components/SiteDetailDrawer'
 import { sites } from '../data/sites'
 import { facilityDemand, PUE, rankSites } from '../lib/scoring'
@@ -108,7 +109,9 @@ export default function SiteCheck(){
       <LayersControl.BaseLayer name="Backup Satellite (Esri)"><TileLayer attribution="Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" maxZoom={19}/></LayersControl.BaseLayer>
     </LayersControl><MapFlyToSelected lat={selectedResult.site.lat} lng={selectedResult.site.lng}/><ResetKenyaView/>{ranked.map((result,index)=><Marker key={result.site.id} position={[result.site.lat,result.site.lng]} icon={pinIcon(result,index===0&&result.feasible)} eventHandlers={{click:()=>selectSite(result.site.id)}}><Popup><b>{result.site.name}</b><br/>{result.score}/100 · {result.feasible?'passes screen':result.feasibility.reasons.join(' ')}</Popup></Marker>)}</MapContainer></section>
 
-    <div className="legend" style={{left:leftOpen?372:16}}>
+    <ConsultantChat selectedSite={selectedResult} rankedSites={ranked} weights={weights} totalClusterLoadKw={clusterLoad} maxAllocationPct={maxAlloc} fleet={fleet}/>
+
+    <div className="legend" style={{left:leftOpen?372:16,bottom:68}}>
       <div><span><i style={{background:'#15803D'}}/> #1 passing site</span><span><i style={{background:'#10B981'}}/> Viable</span><span><i style={{background:'#D97706'}}/> Trade-offs</span><span><i style={{background:'#E11D48'}}/> Gate-failed</span></div>
       <div className="legend-note">Highland free-air cooling zone: elevation &gt;1,500 m</div>
     </div>
