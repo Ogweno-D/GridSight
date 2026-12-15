@@ -1,10 +1,22 @@
-// Small geometry helpers. Static parts are later merged per material (see mergeStatic) to keep draw calls low;
-// anything animated is marked `userData.dynamic = true` and left as its own mesh.
+// Small geometry helpers. Static parts are later merged (see mergeStatic) to keep draw calls low: plain colours are
+// baked into vertex colours so a whole group shares one material per finish. Anything animated is marked
+// `userData.dynamic = true` and left as its own mesh; emissive, textured or transparent materials stay separate.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export class Kit {
   private cache = new Map<string, THREE.Material>()
+  private finishes = new Map<string, THREE.MeshStandardMaterial>()
+  /** Shared vertex-colour material with the same surface finish as `source` (used when merging). */
+  finish(source:THREE.MeshStandardMaterial):THREE.MeshStandardMaterial {
+    const key = [source.roughness, source.metalness, source.flatShading, source.side, source.polygonOffset].join('|')
+    let material = this.finishes.get(key)
+    if (!material) {
+      material = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:source.roughness, metalness:source.metalness, flatShading:source.flatShading, side:source.side, polygonOffset:source.polygonOffset, polygonOffsetFactor:source.polygonOffsetFactor, polygonOffsetUnits:source.polygonOffsetUnits })
+      this.finishes.set(key, material)
+    }
+    return material
+  }
   /** Shared standard material per colour/finish. */
   mat(colour:string, options:{ rough?:number; metal?:number; emissive?:string; glow?:number; opacity?:number; flat?:boolean } = {}):THREE.MeshStandardMaterial {
     const key = JSON.stringify([colour, options])
@@ -15,6 +27,8 @@ export class Kit {
         emissive:options.emissive ?? '#000000', emissiveIntensity:options.glow ?? 0,
         transparent:options.opacity !== undefined, opacity:options.opacity ?? 1
       })
+      // Plain opaque colours can be baked into vertex colours when their group is merged.
+      if (!options.glow && options.opacity === undefined) material.userData.bakeWith = this
       this.cache.set(key, material)
     }
     return material
@@ -66,12 +80,17 @@ export function mergeStatic(group:THREE.Object3D, shadows = true):void {
       if (child.userData.dynamic) continue
       if ((child as THREE.Mesh).isMesh && !(child as THREE.InstancedMesh).isInstancedMesh && !Array.isArray((child as THREE.Mesh).material)) {
         const mesh = child as THREE.Mesh
+        const source = mesh.material as THREE.MeshStandardMaterial
+        const kit = source.userData.bakeWith as Kit | undefined
         let geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
         for (const name of Object.keys(geometry.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geometry.deleteAttribute(name)
-        if (!geometry.attributes.uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2))
+        const count = geometry.attributes.position.count
+        if (!geometry.attributes.uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2))
+        if (kit) { const colours = new Float32Array(count * 3); for (let i = 0; i < count; i++) colours.set([source.color.r, source.color.g, source.color.b], i * 3); geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3)) }
         geometry = geometry.applyMatrix4(inverse.clone().multiply(mesh.matrixWorld))
-        const list = buckets.get(mesh.material as THREE.Material) ?? []
-        list.push(geometry); buckets.set(mesh.material as THREE.Material, list)
+        const target = kit ? kit.finish(source) : source
+        const list = buckets.get(target) ?? []
+        list.push(geometry); buckets.set(target, list)
         consumed.push(mesh)
       }
       visit(child)

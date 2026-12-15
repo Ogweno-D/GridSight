@@ -1,5 +1,6 @@
 // Battery storage, the AI inference data-centre campus (with cooling and modular halls) and the fibre route.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FIBRE, PADS } from './layout'
 import { Kit, box, cyl, dynamic, mergeStatic } from './kit'
 import { sceneLabel, type SceneLabel } from './labels'
@@ -90,8 +91,13 @@ export function createDataCentre(kit:Kit):DataCentre {
     pod.position.set(x, y, 27); pod.scale.setScalar(0); pods.push(pod); group.add(pod)
   }
   mergeStatic(group)
-  const bladeGeometry = new THREE.BoxGeometry(1.05, .04, .16), blade = kit.mat('#3a464c', { metal:.4 })
-  const fans = fanSpots.map(spot => { const fan = dynamic(new THREE.Group()); for (const r of [0, Math.PI / 3, Math.PI * 2 / 3]) { const b = new THREE.Mesh(bladeGeometry, blade); b.rotation.y = r; fan.add(b) } fan.position.copy(spot); group.add(fan); return fan })
+  // All cooling fans are one instanced mesh (three blades each) so spinning them costs a single draw call.
+  const blades = [0, Math.PI / 3, Math.PI * 2 / 3].map(r => new THREE.BoxGeometry(1.05, .04, .16).rotateY(r))
+  const fans = dynamic(new THREE.InstancedMesh(mergeGeometries(blades), kit.mat('#3a464c', { metal:.4 }), fanSpots.length))
+  blades.forEach(geometry => geometry.dispose())
+  fans.frustumCulled = false
+  group.add(fans)
+  const fanMatrix = new THREE.Matrix4(), fanTurn = new THREE.Quaternion(), fanScale = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0)
   const supply = zoneGlow(FLOW_COLOURS.supply, 11, 10, new THREE.Vector3(26, y + .2, 20))
   const warning = zoneGlow(FLOW_COLOURS.shortfall, 12.5, 11.5, new THREE.Vector3(26, y + .22, 20))
   group.add(supply.mesh, warning.mesh)
@@ -101,7 +107,8 @@ export function createDataCentre(kit:Kit):DataCentre {
   const update = (dt:number, time:number, state:{ modules:number; load:number; supply:number; shortfall:boolean; animate:boolean }) => {
     pods.forEach((pod, k) => { const target = k < state.modules ? 1 : 0; const s = pod.scale.x + (target - pod.scale.x) * Math.min(1, dt * 4); pod.scale.setScalar(s < .01 && !target ? 0 : s); pod.visible = pod.scale.x > 0 })
     if (state.animate) fanAngle += dt * (2 + 6 * Math.min(1, state.load / 2500))
-    fans.forEach((fan, i) => { fan.rotation.y = fanAngle + i })
+    fanSpots.forEach((spot, i) => fans.setMatrixAt(i, fanMatrix.compose(spot, fanTurn.setFromAxisAngle(up, fanAngle + i), fanScale)))
+    fans.instanceMatrix.needsUpdate = true
     lights.emissiveIntensity = state.supply > 0 ? .9 + (state.animate ? .25 * Math.sin(time * 1.6) : 0) : .25
     supply.material.opacity = state.supply > 0 ? .05 + .12 * state.supply : 0
     warning.material.opacity = state.shortfall ? .28 + (state.animate ? .14 * Math.sin(time * 3) : 0) : 0

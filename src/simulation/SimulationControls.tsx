@@ -28,7 +28,7 @@ function Switch({ label, detail, checked, onChange }:{ label:string; detail?:str
 export default function SimulationControls(props:Props) {
   const { model, sources, layers } = props
   const short = model.site.name.split(' ')[0]
-  const sourceDetail = (kind:SourceKind) => kind === model.source ? `${short}’s dataset source` : `Illustrative · not in ${short} data`
+  const sourceDetail = (kind:SourceKind) => kind === model.source ? `${short}’s modelled profile` : `Illustrative · not in ${short}’s profile`
   const kinds:SourceKind[] = model.source === 'geothermal' ? ['solar', 'hydro', 'geothermal'] : ['solar', 'hydro']
   return <div className="sim-controls">
     <h2 ref={props.headingRef} tabIndex={-1}><Box size={17} aria-hidden="true"/> 3D simulation</h2>

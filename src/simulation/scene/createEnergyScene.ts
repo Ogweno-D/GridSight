@@ -80,6 +80,10 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   scene.add(terrain.group, vegetation.group, community.group, substation.group, grid, solar.group, hydro.group, geothermal.group, battery.group, dataCentre.group)
   const allFlows = [flows.hydro, flows.solar, flows.geothermal, ...flows.community, flows.potential, flows.supply, flows.battery, flows.fibre]
 
+  // Set whenever something visible changes; used by the on-demand rendering fallback (quality level 4).
+  let dirty = true, lastDrawn = 0
+  controls.addEventListener('change', () => { dirty = true })
+
   // Sizing.
   const resize = () => {
     const width = Math.max(1, container.clientWidth), height = Math.max(1, container.clientHeight), aspect = width / height
@@ -89,7 +93,7 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
     renderer.setSize(width, height, false); labels.setSize(width, height)
     renderer.domElement.style.width = `${width}px`; renderer.domElement.style.height = `${height}px`
   }
-  const observer = new ResizeObserver(resize); observer.observe(container); resize()
+  const observer = new ResizeObserver(() => { resize(); dirty = true }); observer.observe(container); resize()
 
   // Camera moves (buttons and reset) ease over ~0.6 s.
   let tween:{ fromPosition:THREE.Vector3; toPosition:THREE.Vector3; fromTarget:THREE.Vector3; toTarget:THREE.Vector3; fromZoom:number; toZoom:number; t:number } | null = null
@@ -109,6 +113,7 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   let displayHour = 12
   const update = (next:SceneState) => {
     state = next
+    dirty = true
     const { model, sources, layers } = next
     const short = model.site.name.split(' ')[0]
     solar.group.visible = sources.solar; hydro.group.visible = sources.hydro
@@ -119,8 +124,8 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
     terrain.setClimate(arid ? 'arid' : 'highland'); vegetation.highland.visible = !arid; vegetation.arid.visible = arid
     community.setDensity(model.site.population_density_km2)
     for (const [asset, kind, title] of [[solar, 'solar', 'Solar farm'], [hydro, 'hydro', 'Hydro plant'], [geothermal, 'geothermal', 'Geothermal plant']] as const) {
-      if (model.source === kind) asset.label.setText(title, model.sourceOnline ? `${short} dataset source · ${formatKw(model.capacityKw)}` : 'Switched off (scenario)', model.sourceOnline ? 'dataset' : 'warn')
-      else asset.label.setText(title, `Illustrative · not in ${short} data`, 'illustrative')
+      if (model.source === kind) asset.label.setText(title, model.sourceOnline ? `${short}’s modelled profile · ${formatKw(model.capacityKw)}` : 'Switched off (scenario)', model.sourceOnline ? 'dataset' : 'warn')
+      else asset.label.setText(title, `Illustrative · not in ${short}’s profile`, 'illustrative')
     }
     community.label.setText('Community demand', model.sourceOnline ? `${formatKw(model.communityKw)} · served first` : `${formatKw(model.communityKw)} · unserved in scenario`, model.sourceOnline ? 'dataset' : 'warn')
     dataCentre.label.setText('AI inference data centre', model.illustrative.shortfall ? `Shortfall ${formatKw(-model.remainingKw)}` : `${formatKw(model.itLoadKw)} requested`, model.illustrative.shortfall ? 'warn' : 'plain')
@@ -159,6 +164,7 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
     }
     if (quality === 2) sun.castShadow = false
     if (quality === 3) renderer.setPixelRatio(.75)
+    // Level 4 (still under ~10 fps, e.g. software rendering): draw on demand so the page stays responsive.
     container.dataset.quality = String(quality)
     resize()
   }
@@ -167,7 +173,8 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
     if (interval > 1) return // tab was hidden or the thread was paused; not a rendering cost
     sampleTime += interval; sampleFrames++
     if (sampleTime < 1.5) return
-    if (quality < 3 && sampleTime / sampleFrames > .034) degrade()
+    const average = sampleTime / sampleFrames
+    if ((quality < 3 && average > .034) || (quality === 3 && average > .1)) degrade()
     sampleTime = 0; sampleFrames = 0
   }
   container.dataset.quality = '0'
@@ -175,6 +182,8 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   let time = 0, frame = 0, last = performance.now()
   const render = (now = performance.now()) => {
     frame = requestAnimationFrame(render)
+    if (quality >= 4 && !dirty && !tween && now - lastDrawn < 1000) return
+    dirty = false; lastDrawn = now
     const interval = Math.max(0, now - last) / 1000
     const dt = Math.min(interval, .1); last = now
     sampleFrame(interval)

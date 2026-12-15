@@ -162,13 +162,19 @@ try {
     const simText = page => page.$eval('.sim-panel-metrics', el => el.innerText)
     const labelBox = (page, title) => page.evaluate(t => { const el = [...document.querySelectorAll('.sim-label')].find(l => l.querySelector('b')?.textContent === t && l.style.display !== 'none'); if (!el) return null; const r = el.getBoundingClientRect(); return { x:r.x + r.width / 2, y:r.y + r.height / 2 } }, title)
     // Counts distinct colours sampled from the WebGL canvas inside an animation frame (before the buffer is cleared).
-    const sceneColours = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
+    const readColours = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
       const canvas = document.querySelector('canvas.sim-canvas'); const gl = canvas?.getContext('webgl2') || canvas?.getContext('webgl')
       if (!gl) return resolve(0)
       const colours = new Set(), px = new Uint8Array(4)
       for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) { gl.readPixels(Math.floor(canvas.width * i / 20), Math.floor(canvas.height * j / 20), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); colours.add(px.join(',')) }
       resolve(colours.size)
     })))
+    const nextFrames = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    // On slow (software) GPUs the scene drops to on-demand drawing, so nudge the hour to force a frame before reading again.
+    const sceneColours = async page => {
+      for (const hour of [null, 13, 12]) { if (hour !== null) await setRange(page, 'Time of day (hour)', hour); const n = await readColours(page); if (n > 25) return n }
+      return 0
+    }
     const page = await open({ width:1440, height:900 })
     const warnings = []
     page.on('console', message => { if (message.type() === 'warning' && !/ReadPixels|GPU stall/.test(message.text())) warnings.push(message.text()) })
@@ -195,13 +201,13 @@ try {
     await setRange(page, 'Compute demand (kW)', 300)
     text = await simText(page)
     check('rank and score match the dashboard (Gitugu #1, 74.3/100 at 300 kW)', text.includes('Rank #1 of 6') && text.includes('score 74.3/100'))
-    await page.getByRole('switch', { name:/Solar generation/ }).click()
+    await page.getByRole('switch', { name:/Solar generation/ }).click(); await nextFrames(page)
     check('switching off an illustrative source changes no figures', (await simText(page)) === text && !(await labelBox(page, 'Solar farm')))
     await page.getByRole('switch', { name:/Hydro generation/ }).click()
     text = await simText(page)
     check('switching off the dataset source runs an engine scenario', text.includes('Scenario: hydro switched off') && text.includes('Power: 0 kW vs needed 300 kW') && text.includes('Fails a hard gate'))
     await page.getByRole('switch', { name:/Battery storage/ }).click()
-    await page.getByRole('switch', { name:/Community demand/ }).click()
+    await page.getByRole('switch', { name:/Community demand/ }).click(); await nextFrames(page)
     check('battery and community layers hide their scene objects', !(await labelBox(page, 'Battery storage')) && !(await labelBox(page, 'Community demand')))
     const a = await labelBox(page, 'Substation'), b = await labelBox(page, 'AI inference data centre')
     await page.click('button[aria-label="Zoom in"]'); await page.waitForTimeout(900)

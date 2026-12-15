@@ -26,7 +26,7 @@ function describeScene(model:SimulationModel, sources:SourceToggles, layers:Laye
   const shown = (['solar', 'hydro', 'geothermal'] as const).filter(kind => sources[kind] && (kind !== 'geothermal' || model.source === 'geothermal'))
   const parts = [
     `Showing ${model.site.name} at ${hourLabel(model.hour)}.`,
-    shown.length ? `Generation shown: ${shown.map(kind => `${SOURCE_LABELS[kind].toLowerCase()}${kind === model.source ? ` (${short}’s dataset source)` : ' (illustrative)'}`).join(', ')}.` : 'All generation is switched off in the scene.',
+    shown.length ? `Generation shown: ${shown.map(kind => `${SOURCE_LABELS[kind].toLowerCase()}${kind === model.source ? ` (${short}’s modelled profile)` : ' (illustrative)'}`).join(', ')}.` : 'All generation is switched off in the scene.',
     layers.community ? `Community demand of ${formatKw(model.communityKw)} is served first.` : 'Community buildings are hidden.',
     `Potential surplus ${formatKw(model.surplusKw)}; ${model.remainingKw >= 0 ? `the requested ${formatKw(model.itLoadKw)} reaches the data centre` : `the requested ${formatKw(model.itLoadKw)} exceeds it by ${formatKw(-model.remainingKw)}`}.`,
     layers.battery ? `Battery (illustrative): ${model.illustrative.battery}.` : '',

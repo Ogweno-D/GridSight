@@ -58,7 +58,7 @@ export default function SimulationMetrics({ model, settings }:{ model:Simulation
       <Tag kind="dataset" confidence={confidence}/> GridSight site data <Tag kind="engine"/> decision engine <Tag kind="input"/> <Tag kind="derived"/> <Tag kind="simulated"/> scene only
     </p>
 
-    {!model.sourceOnline && <div className="banner warn sim-scenario"><b>Scenario: {SOURCE_LABELS[model.source].toLowerCase()} switched off.</b> {short}’s dataset generation comes from {SOURCE_LABELS[model.source].toLowerCase()}, so the engine is re-run with no generation. Scenario figures are not dataset values.</div>}
+    {!model.sourceOnline && <div className="banner warn sim-scenario"><b>Scenario: {SOURCE_LABELS[model.source].toLowerCase()} switched off.</b> GridSight models {short}’s generation with a single {SOURCE_LABELS[model.source].toLowerCase()} profile and holds no per-source split, so the engine is re-run with no generation. Scenario figures are not dataset values.</div>}
 
     <div className={'banner ' + (result.feasible ? 'ok' : 'warn') + ' sim-gates'}>
       <b>{result.feasible ? 'Passes all hard gates' : 'Fails a hard gate'}</b> <Tag kind="engine"/>
@@ -69,7 +69,7 @@ export default function SimulationMetrics({ model, settings }:{ model:Simulation
     </div>
 
     <dl className="sim-kpis">
-      <Kpi label="Renewable capacity" value={formatKw(model.capacityKw)} tag={datasetTag} note={`${SOURCE_LABELS[model.source]} · ${site.renewable_pct}% renewable`}/>
+      <Kpi label="Renewable capacity" value={formatKw(model.capacityKw)} tag={datasetTag} note={`${SOURCE_LABELS[model.source]} profile · ${site.renewable_pct}% renewable`}/>
       <Kpi label="Community demand" value={formatKw(model.communityKw)} tag={plainTag} note="Served before any surplus"/>
       <Kpi label="Potential surplus" value={formatKw(model.surplusKw)} tag={datasetTag} note="Not guaranteed or contracted"/>
       <Kpi label="Requested compute load" value={formatKw(model.itLoadKw)} tag={<Tag kind="input"/>} note={`Facility ${formatKw(model.facilityKw)} incl. PUE ${PUE} (engine)`}/>
