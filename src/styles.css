@@ -141,3 +141,45 @@ h1,h2,h3,h4,p{margin:0}
   .segment{display:none}
   .landing-bar{padding:0 16px}
 }
+
+/* ---------- Landing sections ---------- */
+.page-section{padding:56px 32px;max-width:1080px;width:100%;margin:0 auto}
+.page-section.border-t{border-top:1px solid var(--border)}
+.section-title{font-size:28px;font-weight:700;color:var(--foreground);text-align:center}
+.section-sub{text-align:center;margin-top:6px;color:var(--primary);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.8px}
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+.photo-card{margin:0;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.photo{display:block;object-fit:cover;height:176px;width:100%;border:0;border-bottom:1px solid var(--border)}
+.photo-fallback{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#15803D 0%,#10B981 55%,#FAF8F2 100%);color:#FAF8F2}
+.photo-card figcaption{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
+.photo-card figcaption b{font-size:13px;font-weight:600;color:var(--foreground)}
+.photo-card figcaption span{font-size:12px;line-height:1.5;color:var(--muted-foreground)}
+.photo-card figcaption small{font-size:10px;color:var(--muted-foreground)}
+.biz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+.biz-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px}
+.biz-card h3{font-size:15px;font-weight:600;color:var(--foreground);margin-bottom:10px;line-height:1.35}
+.biz-card p{font-size:13px;line-height:1.6;color:var(--muted-foreground)}
+.callout{margin-top:28px;padding:20px 24px;border-radius:12px;background:var(--primary);color:#fff;font-size:16px;line-height:1.55;font-weight:500;text-align:center}
+
+/* Map: reset button */
+.reset-view{position:absolute;top:72px;left:50%;transform:translateX(-50%);z-index:1000;padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:var(--glass);color:var(--foreground);font-size:12px;font-weight:600;box-shadow:0 4px 12px rgba(6,78,59,.12)}
+.reset-view:hover{background:var(--card)}
+
+@media(max-width:900px){
+  .photo-grid,.biz-grid{grid-template-columns:1fr}
+  .page-section{padding:40px 20px}
+}
+
+/* Map layer control: keep it clear of the right drawer when open */
+.leaflet-control-layers{background:var(--glass);border:1px solid var(--border);border-radius:10px;box-shadow:0 4px 12px rgba(6,78,59,.12);font-family:'Lexend Deca',sans-serif;font-size:12px;color:var(--foreground)}
+.leaflet-control-layers-toggle{border-radius:8px}
+.app.right-open .leaflet-right{right:452px}
+@media(max-width:900px){.app.right-open .leaflet-right{right:16px}}
+
+/* Distributed fleet allocation */
+.fleet-summary{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.fleet-summary>b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted-foreground);margin-bottom:8px}
+.fleet-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--background);border:1px solid var(--border)}
+.fleet-bar span{display:block;height:100%}
+.fleet-summary p{margin-top:8px;font-size:11px;line-height:1.5;color:var(--foreground)}
+.fleet-summary small{display:block;margin-top:4px;font-size:10px;color:var(--coral)}
