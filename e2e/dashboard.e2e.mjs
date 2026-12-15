@@ -215,9 +215,11 @@ try {
     const a4 = await labelBox(page, 'Substation')
     text = await simText(page)
     check('reset restores the opening site, load, layers and camera', (await page.$eval('.sim-controls select', el => el.value)) === 'lodwar' && text.includes('Remaining potential surplus\n180 kW') && Boolean(await labelBox(page, 'Battery storage')) && Math.hypot(a4.x - a.x, a4.y - a.y) < 3)
+    // Read the request count before axe runs: axe re-fetches cross-origin stylesheets (the web-font CSS) for its contrast check.
+    const interactionRequests = requests
     const simViolations = await page.evaluate(async source => { if (!window.axe) eval(source); const report = await window.axe.run(document, { runOnly:['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }); return report.violations.map(v => `${v.id}: ${v.nodes.length} node(s)`) }, axeSource)
     check('axe-core finds no WCAG 2.1 A/AA issues on the simulation page', simViolations.length === 0, simViolations.join('; '))
-    check('simulation makes no network requests while interacting', requests === 0, `${requests} request(s)`)
+    check('simulation makes no network requests while interacting', interactionRequests === 0, `${interactionRequests} request(s)`)
     await page.click('nav a:has-text("Dashboard")')
     await page.waitForSelector('.leaflet-marker-icon')
     check('Dashboard link returns with its state kept and focus on the 3D link', (await page.$eval('aside.details h2', el => el.textContent)) === 'Lodwar KOSAP Solar Hub' && (await page.$eval('.controls label strong', el => el.textContent)) === '500 kW' && await page.evaluate(() => document.activeElement?.classList.contains('sim-link')))

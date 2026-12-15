@@ -93,7 +93,8 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
         </div>
         <SimulationLegend/>
       </section>
-      <aside className="sim-panel sim-panel-metrics" aria-label="Live site figures">
+      {/* Focusable so keyboard users can scroll the figures when the panel overflows (it has no controls of its own). */}
+      <aside className="sim-panel sim-panel-metrics" aria-label="Live site figures" tabIndex={0}>
         <SimulationMetrics model={model} settings={settings}/>
       </aside>
       <p className="sim-sr-only" role="status" aria-live="polite">{announcement}</p>
