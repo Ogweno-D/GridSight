@@ -1,17 +1,73 @@
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Bot, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { PanelRight, X } from 'lucide-react'
+import { useMemo } from 'react'
 import { runDecisionAgent } from '../lib/analysis'
-import type { Confidence, SiteResult, Weights } from '../types/site'
+import type { Confidence, Mode, SiteResult, Weights } from '../types/site'
 
-interface Props { selectedResult:SiteResult; runnerUpSite:SiteResult|undefined; rankedSites:SiteResult[]; targetLoadKw:number; maxPopDensity:number; weights:Weights; onClose?:()=>void }
-export default function SiteDetailDrawer({selectedResult,runnerUpSite,targetLoadKw,maxPopDensity,weights,onClose}:Props) {
-  const [showAgent,setShowAgent]=useState(false)
+interface Props { selectedResult:SiteResult; runnerUpSite:SiteResult|undefined; rankedSites:SiteResult[]; targetLoadKw:number; maxPopDensity:number; weights:Weights; mode:Mode; onClose?:()=>void }
+
+export default function SiteDetailDrawer({selectedResult,runnerUpSite,targetLoadKw,maxPopDensity,weights,mode,onClose}:Props) {
   const site=selectedResult.site
-  const chartData=useMemo(()=>site.profile.map((generation,h)=>({hour:`${String(h).padStart(2,'0')}:00`,generation,demand:site.community_demand_kw,surplus:Math.max(0,generation-site.community_demand_kw)})),[site])
+  const chartData=useMemo(()=>site.profile.map((generation,h)=>({hour:`${String(h).padStart(2,'0')}:00`,generation,demand:site.community_demand_kw})),[site])
   const agent=useMemo(()=>runDecisionAgent(selectedResult,runnerUpSite,weights,targetLoadKw,maxPopDensity),[selectedResult,runnerUpSite,weights,targetLoadKw,maxPopDensity])
   const gates: [string, boolean][]=[['Power',!selectedResult.feasibility.failsPower],['Slope',!selectedResult.feasibility.failsSlope],['Density',!selectedResult.feasibility.failsDensity]]
-  return <div className="details"><div className="drawer-head"><div className="eyebrow">Selected site · <span>{site.confidence}</span></div>{onClose&&<button className="close" aria-label="Close site intelligence" onClick={onClose}><X size={16}/></button>}</div><h2>{site.name}</h2><p>{site.county}</p><div className={'banner '+(selectedResult.feasible?'ok':'warn')}><b>{selectedResult.feasible?'All hard gates pass':'Hard-gate failures'}</b><ul>{gates.map(([name,passes])=><li key={name}>{passes?'✓':'✕'} {name}: {passes?'Pass':'Fail'}</li>)}{selectedResult.feasibility.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul></div><div className="metrics"><Metric l="Composite score" v={`${selectedResult.score}/100`}/><Metric l="Elevation / slope" v={`${site.elevation_m.toLocaleString()} m · ${site.slope_deg}°`}/><Metric l="Population density" v={`${site.population_density_km2.toLocaleString()} people/km²`}/><Metric l="Density cap" v={`${maxPopDensity.toLocaleString()} people/km²`}/><Metric l="Target / surplus" v={`${targetLoadKw.toLocaleString()} / ${site.surplus_kw.toLocaleString()} kW`}/><Metric l="Renewable capacity" v={`${site.generation_kw.toLocaleString()} kW`}/><Metric l="Renewable / need / jobs" v={`${selectedResult.renewable.toFixed(0)} / ${selectedResult.neglect.toFixed(0)} / ${selectedResult.jobs}`}/><Metric l="Infra / spatial" v={`${selectedResult.infrastructure.toFixed(0)} / ${selectedResult.topography}`}/><Metric l="Spatial density score" v={`${selectedResult.density}/100`}/><Metric l="Fibre distance" v={`${site.fibre_km} km`}/><Metric l="Runner-up" v={runnerUpSite ? runnerUpSite.site.name : 'None'}/><Metric l="Data confidence" v={site.confidence}/></div>{site.badges&&<div className="badges" style={{display:"flex",flexWrap:"wrap",gap:6,margin:"8px 0"}}><Pill l="Generation" c={site.badges.generation}/><Pill l="Surplus" c={site.badges.surplus}/><Pill l="Fibre" c={site.badges.fibre}/>{site.badges.note&&<small style={{width:"100%"}}>{site.badges.note}</small>}</div>}<h3>24-hour energy profile</h3><p className="note">Modelled generation and demand; not a guarantee of available 24/7 power.</p><div className="chart"><ResponsiveContainer width="100%" height={190}><AreaChart data={chartData}><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#10B981" stopOpacity=".45"/><stop offset="1" stopColor="#10B981" stopOpacity="0"/></linearGradient></defs><CartesianGrid stroke="#E2DDD0" strokeDasharray="3 3"/><XAxis dataKey="hour" hide/><YAxis width={35} tick={{fill:'#5b7a70',fontSize:10}}/><Tooltip/><Area dataKey="generation" name="Renewable generation" stroke="#10B981" fill="url(#g)"/><Area dataKey="demand" name="Community demand" stroke="#D97706" fill="none"/><ReferenceLine y={targetLoadKw} stroke="#D97706" strokeDasharray="4 4" label={{ value: `Target ${targetLoadKw}kW`, fill: "#B45309", fontSize: 10 }} /></AreaChart></ResponsiveContainer></div><article className="compliance"><h3>Regulatory & Data Governance</h3><p className="note">Cross-border movement of personal financial and health data is restricted in Kenya—on-site inference keeps regulated workloads sovereign, subject to evolving EPRA interconnected mini-grid licensing.</p></article><button className="agent" onClick={()=>setShowAgent(value=>!value)}><Bot size={18}/> Run Deterministic Decision Agent</button>{showAgent&&<article className="agent-copy"><b>Structured local analysis</b><p><strong>Reasoning:</strong> {agent.reasoning}</p><p><strong>Comparison:</strong> {agent.comparison}</p><p><strong>Energy scheduling:</strong> {agent.schedule}</p><p><strong>Spatial analysis:</strong> {agent.spatial}</p><p><strong>Risks:</strong> {agent.risks}</p><p><strong>Recommendation:</strong> {agent.recommendation}</p></article>}</div>
+  const badges=site.badges ?? {generation:site.confidence,surplus:site.confidence,fibre:site.confidence}
+
+  const cards:[string,string][]=[
+    ['Weight Trade-Off Trace',`${agent.reasoning} ${agent.comparison}`],
+    ['Topography, Cooling & Land-Density Buffer',agent.spatial],
+    ['Time-of-Day Workload Schedule',agent.schedule],
+    ['Community & Jobs Impact',`Local jobs potential: ${site.local_jobs_potential}. Community demand: ${site.community_demand_kw.toLocaleString()} kW. ${agent.recommendation}`],
+    ['Regulatory & Data Governance Flags',`Cross-border movement of personal financial and health data is restricted in Kenya—on-site inference keeps regulated workloads sovereign, subject to evolving EPRA interconnected mini-grid licensing. ${agent.risks}`],
+  ]
+
+  return <div className="details">
+    <div className="drawer-head">
+      <span className="pill-title"><PanelRight size={16}/> Site Intelligence</span>
+      {onClose&&<button className="icon-btn" aria-label="Close site intelligence" onClick={onClose}><X size={16}/></button>}
+    </div>
+
+    <div className="site-hero">
+      <div>
+        <div className="eyebrow">Selected site</div>
+        <h2>{site.name}</h2>
+        <p className="county">{site.county} <span className="mode-tag">{mode==='surplus'?'Surplus energy':'New investment'}</span></p>
+      </div>
+      <div className="score-badge tnum"><b>{selectedResult.score}</b><small>/100</small></div>
+    </div>
+
+    <div className="micro-grid">
+      <Metric l="Elevation (m)" v={site.elevation_m.toLocaleString()}/>
+      <Metric l="Slope (°)" v={String(site.slope_deg)}/>
+      <Metric l="Density /km²" v={site.population_density_km2.toLocaleString()}/>
+      <Metric l="Fibre (km)" v={String(site.fibre_km)}/>
+    </div>
+
+    <div className={'banner '+(selectedResult.feasible?'ok':'bad')}>
+      <b>{selectedResult.feasible?'All hard gates pass':'Hard-gate failures'}</b>
+      <div className="gate-row">{gates.map(([name,passes])=><span key={name}>{passes?'✓':'✕'} {name}</span>)}</div>
+      {selectedResult.feasibility.reasons.map(reason=><p key={reason}>{reason}</p>)}
+    </div>
+
+    <div className="trust">
+      <TrustPill l="Generation" c={badges.generation}/>
+      <TrustPill l="Surplus" c={badges.surplus}/>
+      <TrustPill l="Fibre" c={badges.fibre}/>
+      {badges.note&&<small className="trust-note">{badges.note}</small>}
+    </div>
+
+    <section className="panel">
+      <h3>24-hour surplus</h3>
+      <p className="note">Modelled generation and demand; not a guarantee of available 24/7 power. Runner-up: {runnerUpSite ? runnerUpSite.site.name : 'None'}.</p>
+      <div className="chart"><ResponsiveContainer width="100%" height={190}><AreaChart data={chartData}><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#10B981" stopOpacity=".45"/><stop offset="1" stopColor="#10B981" stopOpacity="0"/></linearGradient></defs><CartesianGrid stroke="#E2DDD0" strokeDasharray="3 3"/><XAxis dataKey="hour" hide/><YAxis width={40} tick={{fill:'#3F5249',fontSize:10}}/><Tooltip/><Area dataKey="generation" name="Renewable generation" stroke="#10B981" fill="url(#g)"/><Area dataKey="demand" name="Community demand" stroke="#0284C7" fill="none"/><ReferenceLine y={targetLoadKw} stroke="#D97706" strokeDasharray="4 4" label={{ value: `Target ${targetLoadKw}kW`, fill: "#B45309", fontSize: 10 }} /></AreaChart></ResponsiveContainer></div>
+    </section>
+
+    <section className="agent-feed">
+      <h3>Spatial decision agent</h3>
+      {cards.map(([title,body])=><article className="panel agent-card" key={title}><h4>{title}</h4><p>{body}</p></article>)}
+    </section>
+  </div>
 }
-function Metric({l,v}:{l:string;v:string}) { return <div><small>{l}</small><b>{v}</b></div> }
-function Pill({l,c}:{l:string;c:Confidence}) { const ok=c==='Confirmed'; return <span style={{padding:'2px 8px',borderRadius:999,fontSize:11,fontWeight:600,background:ok?'#15803D1F':'#D977061F',color:ok?'#15803D':'#D97706',border:`1px solid ${ok?'#15803D':'#D97706'}`}}>{l}: {c}</span> }
+
+function Metric({l,v}:{l:string;v:string}) { return <div className="metric"><small>{l}</small><b className="tnum">{v}</b></div> }
+function TrustPill({l,c}:{l:string;c:Confidence}) { return <span className={'trust-pill '+(c==='Confirmed'?'confirmed':c==='Modelled'?'modelled':'neutral')}>{l}: {c}</span> }
