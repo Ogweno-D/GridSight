@@ -80,6 +80,24 @@ Module layout (`src/simulation/`): `model.ts` (pure data layer over the engine),
 
 The scene caps pixel ratio, merges static geometry, and steps quality down on slow devices (lower resolution, then no shadows, then on-demand drawing). It releases all GPU resources when you leave the page. Without WebGL it shows a message and the figures still work.
 
+### Community Impact
+
+Explains, in everyday language, how a community could benefit if a renewable-powered AI inference site were built responsibly nearby, and what is *not* promised.
+
+- **In the scene:** pins mark homes, local shops, the market, the school, the health centre, the renewable energy facility, the substation and storage, the data centre and the fibre route. Click a pin, or the building itself, to open its explanation; the camera glides it into view beside the panel. Illustrative technicians, a security guard, trainees, vendors, shoppers and road traffic show the kinds of activity described.
+- **Community Impact panel** (minimised to a pill by default, so it never hides the scene): six benefit areas: A local employment, B local businesses, C better use of renewable energy, D infrastructure, E skills and technology, F local economic activity. Each lists possible opportunities, the GridSight figures that apply to the site, and "what this does not promise".
+- **Controls and metrics:** a **Community Impact** switch shows or hides the panel, pins and people. The live figures include a **Community impact opportunities** count.
+
+How the benefits are labelled:
+
+- **Direct**: backed by a signed agreement or verified project commitment. GridSight holds none for any site, so this list is always empty and the panel says so.
+- **Potential**: could arise if a project is implemented responsibly. These count only while GridSight's engine passes the site at the chosen compute load. Otherwise they show as **On hold** (for example, Gitugu above 420 kW).
+- **Illustrative**: the people, vehicles and pins drawn in the scene. They are not forecasts.
+
+Community demand is always shown as served first; the data centre is only considered for the modelled potential surplus and is never shown taking power from homes. The panel never promises free or cheaper electricity, jobs for everyone, universal fibre access or guaranteed infrastructure improvements. Site figures come from the dataset and the engine (community demand, surplus, compute load, facility demand, jobs score, fibre distance, energy-need scores); where GridSight holds no data (job numbers, procurement, training partnerships, economic impact), the panel says "Not held".
+
+Module layout (`src/simulation/impact/`): `benefits.ts` (plain-language content, tiers, engine-linked status, click zones; no three.js), `CommunityImpact.tsx` + `impact.css` (panel), `impactLayer.ts` (pins, click picking, highlight ring, illustrative people and traffic), `icons.ts` (pin icons), `impact.test.ts`.
+
 ## Screening model
 
 Facility demand is `target IT load × PUE`; PUE is visibly set to the prototype assumption of **1.3**. The hard power screen compares estimated surplus to the selected IT load, alongside a 12° maximum slope and the user-controlled population-density land-buffer cap (default **3,500 people/km²**). Passing sites always rank ahead of failed sites. Renewable, energy-need, jobs, infrastructure and spatial scores are calculated deterministically and combined using the adjustable, automatically normalised weights. The spatial score rewards elevation above 1,500 m and density between 100–1,200 people/km², while penalising slope, congestion above 2,500 people/km², and very sparse communities below 30 people/km².
