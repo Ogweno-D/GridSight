@@ -58,6 +58,7 @@ export default function SimulationControls(props:Props) {
       <Switch label="Battery storage" detail="Illustrative · no storage data" checked={layers.battery} onChange={value => props.onLayers({ ...layers, battery:value })}/>
       <Switch label="Community demand" detail="Hides it in the scene only" checked={layers.community} onChange={value => props.onLayers({ ...layers, community:value })}/>
       <Switch label="Scene labels" checked={layers.labels} onChange={value => props.onLayers({ ...layers, labels:value })}/>
+      <Switch label="Community Impact" detail="Benefits panel, clickable pins, illustrative people" checked={layers.impact} onChange={value => props.onLayers({ ...layers, impact:value })}/>
     </fieldset>
 
     <button type="button" className="sim-button sim-reset" onClick={props.onReset}><RotateCcw size={14} aria-hidden="true"/> Reset simulation</button>

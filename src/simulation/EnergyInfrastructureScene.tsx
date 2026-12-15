@@ -1,9 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { MonitorX, RefreshCcw } from 'lucide-react'
 import { createEnergyScene, type EnergyScene, type SceneState } from './scene/createEnergyScene'
+import type { HotspotId } from './impact/benefits'
 
-export interface SceneHandle { zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void }
-interface Props { state:SceneState; description:string }
+export interface SceneHandle { zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void }
+interface Props { state:SceneState; description:string; onHotspot?(id:HotspotId):void }
 
 function webglAvailable():boolean {
   try {
@@ -13,15 +14,18 @@ function webglAvailable():boolean {
 }
 
 /** Hosts the three.js scene: creates it on mount, feeds it state, and disposes every GPU resource on unmount. */
-const EnergyInfrastructureScene = forwardRef<SceneHandle, Props>(function EnergyInfrastructureScene({ state, description }, ref) {
+const EnergyInfrastructureScene = forwardRef<SceneHandle, Props>(function EnergyInfrastructureScene({ state, description, onHotspot }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<EnergyScene | null>(null)
   const [status, setStatus] = useState<'ready' | 'unsupported' | 'lost'>(() => webglAvailable() ? 'ready' : 'unsupported')
   const [attempt, setAttempt] = useState(0)
+  // Read through a ref so a new callback identity never recreates the scene.
+  const hotspotHandler = useRef(onHotspot)
+  hotspotHandler.current = onHotspot
 
   useEffect(() => {
     if (status !== 'ready' || !host.current) return
-    try { scene.current = createEnergyScene(host.current, { onContextLost:() => setStatus('lost') }) } catch { setStatus('unsupported'); return }
+    try { scene.current = createEnergyScene(host.current, { onContextLost:() => setStatus('lost'), onHotspot:id => hotspotHandler.current?.(id) }) } catch { setStatus('unsupported'); return }
     const created = scene.current
     return () => { created.dispose(); if (scene.current === created) scene.current = null }
   }, [status, attempt])
@@ -31,7 +35,8 @@ const EnergyInfrastructureScene = forwardRef<SceneHandle, Props>(function Energy
   useImperativeHandle(ref, () => ({
     zoomBy:factor => scene.current?.zoomBy(factor),
     rotateBy:radians => scene.current?.rotateBy(radians),
-    resetView:() => scene.current?.resetView()
+    resetView:() => scene.current?.resetView(),
+    focusOn:(id, shift) => scene.current?.focusOn(id, shift)
   }), [])
 
   if (status !== 'ready') return <div className="sim-scene sim-fallback" role="status">

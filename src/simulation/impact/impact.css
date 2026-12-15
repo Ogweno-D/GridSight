@@ -1,0 +1,113 @@
+/* Community Impact: 3D pins and the overview/detail panel. Loaded with the simulation chunk. */
+
+/* Keep the scene's CSS2D labels and pins (which set their own z-index) beneath the stage overlays. */
+.sim-stage>.sim-scene{z-index:0;isolation:isolate}
+
+/* Pins (CSS2D layer above the scene labels). The pin's foot sits on the building; the stem is a fixed 22px. */
+.sim-pins{position:absolute;top:0;left:0;pointer-events:none}
+.sim-pin-anchor{position:relative;pointer-events:none}
+.sim-pin-anchor::after{content:'';position:absolute;left:50%;bottom:-3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#9ef0cb;box-shadow:0 0 0 2px #0b1d17cc}
+.sim-pin{pointer-events:auto;position:relative;display:flex;align-items:center;gap:5px;margin-bottom:22px;padding:3px 9px 3px 3px;border:1px solid #2f9d76;border-radius:999px;background:#0c1a16f0;color:#e3fbf1;font:inherit;font-size:10.5px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:0 4px 14px #00000066;transition:transform .15s,background .15s,border-color .15s}
+.sim-pin::after{content:'';position:absolute;left:50%;bottom:-22px;width:2px;height:21px;margin-left:-1px;background:linear-gradient(#2f9d76,#9ef0cbaa)}
+.sim-pin-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1f6b50;color:#eafff6}
+.sim-pin:hover{transform:translateY(-2px);background:#123329;border-color:#5fe0b0}
+.sim-pin:focus-visible{outline:2px solid #9ef0cb;outline-offset:2px}
+.sim-pin[aria-pressed=true]{background:#1f6b50;border-color:#9ef0cb;box-shadow:0 0 0 3px #33d49a40,0 4px 14px #00000066}
+.sim-pin[aria-pressed=true] .sim-pin-icon{background:#9ef0cb;color:#0b1d17}
+.sim-pin[data-state=hold]{border-color:#a0712f}
+.sim-pin[data-state=hold]::after{background:#a0712f}
+.sim-pin[data-state=hold] .sim-pin-icon{background:#5a4220;color:#ffe2b0}
+.sim-stage.has-impact .sim-label{opacity:.72}
+.sim-pins[data-zoom=far] .sim-pin[data-compact]{padding-right:3px}
+.sim-pins[data-zoom=far] .sim-pin[data-compact] .sim-pin-text{display:none}
+.sim-pins .sim-pin[data-compact]:is(:hover,:focus-visible,[aria-pressed=true]){padding-right:9px}
+.sim-pins .sim-pin[data-compact]:is(:hover,:focus-visible,[aria-pressed=true]) .sim-pin-text{display:inline}
+
+/* Collapsed pill */
+.sim-impact-pill{position:absolute;z-index:3;top:58px;right:10px;display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #32bd8c;border-radius:7px;background:#101a21f0;color:#e5f0ed;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px #0006}
+.sim-impact-pill span{padding:2px 6px;border-radius:10px;background:#1f6b50;color:#dffbef;font-size:10px}
+.sim-impact-pill.is-hold span{background:#5a4220;color:#ffe2b0}
+.sim-impact-pill:hover{background:#173229}
+
+/* Panel */
+.sim-impact{position:absolute;z-index:3;top:58px;right:10px;width:min(348px,calc(100% - 20px));max-height:calc(100% - 58px - 112px);display:flex;flex-direction:column;background:#101a21f5;border:1px solid #2b3d46;border-radius:9px;box-shadow:0 12px 32px #00000080;color:#dce9e6}
+.sim-impact-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:11px 12px 9px;border-bottom:1px solid #23333c}
+.sim-impact-head h2{display:flex;align-items:center;gap:7px;margin:0;font-size:14px;color:#f0faf6}
+.sim-impact-head h2 svg{color:#33d49a}
+.sim-impact-head p{margin:3px 0 0;color:#8ea4a9;font-size:10.5px}
+.sim-icon-button{flex:none;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:6px;background:transparent;color:#b9c9cb;cursor:pointer}
+.sim-icon-button:hover{background:#1c2b34;color:#fff}
+.sim-impact-body{overflow:auto;padding:10px 12px 12px;font-size:11px;line-height:1.45}
+.sim-impact h3{margin:0;font-size:12px;color:#eef8f4}
+.sim-impact p{margin:0}
+
+.sim-tier{display:inline-block;padding:2px 6px;border:1px solid;border-radius:10px;font-size:9px;font-weight:700;line-height:1.2;letter-spacing:.2px;white-space:nowrap;vertical-align:middle}
+.sim-tier-direct{color:#0b1218;background:#4ce0a5;border-color:#4ce0a5}
+.sim-tier-potential{color:#9ef0cb;border-color:#2f9d76;background:#123329}
+.sim-tier-illustrative{color:#c5b8f5;border-color:#6a5aa8;border-style:dashed}
+.sim-tier-hold{color:#ffd697;border-color:#a0712f;background:#2a2014}
+.sim-tier-key{display:grid;gap:4px;margin:0 0 10px;padding:8px 9px;list-style:none;background:#0c151b;border:1px solid #1f2e36;border-radius:7px;color:#9fb3b7;font-size:10px;line-height:1.35}
+.sim-tier-key li{display:flex;align-items:baseline;gap:6px}
+.sim-tier-key .sim-tier{flex:none;min-width:66px;text-align:center}
+
+.sim-impact-first{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;padding:9px 10px;border:1px solid #2f7d61;border-left:3px solid #33d49a;border-radius:7px;background:#11241e}
+.sim-impact-first svg{flex:none;margin-top:1px;color:#33d49a}
+.sim-impact-first p{color:#d3ece2}
+.sim-impact-screen{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:8px!important;color:#a9c3bf}
+.sim-impact-screen.is-hold{padding:8px 9px;border:1px solid #6b4a24;border-radius:7px;background:#251c12;color:#f3d29c}
+.sim-impact-screen svg{flex:none;color:#e2a94f}
+.sim-impact-direct{margin-bottom:10px;padding:8px 9px;border:1px solid #23333c;border-radius:7px;background:#0f1a20}
+.sim-impact-direct h3{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:11.5px}
+.sim-impact-direct p{color:#93a9ae;font-size:10.5px}
+.sim-impact-subhead{display:flex;justify-content:space-between;align-items:baseline;margin:2px 0 6px!important}
+.sim-impact-subhead span{color:#7f969d;font-size:10px;font-weight:500}
+.sim-impact-tiles{display:grid;gap:5px;margin:0 0 10px;padding:0;list-style:none}
+.sim-impact-tiles button{width:100%;display:flex;align-items:center;gap:9px;padding:7px 8px;border:1px solid #23333c;border-radius:7px;background:#14212a;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sim-impact-tiles button:hover{border-color:#2f9d76;background:#172a31}
+.sim-impact-badge{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#173229;color:#5fe0b0}
+.sim-impact-tile-text{flex:1;min-width:0}
+.sim-impact-tile-text b{display:block;color:#eef8f4;font-size:11px}
+.sim-impact-tile-text small{display:block;color:#8ea4a9;font-size:10px}
+.sim-impact-illustrative{margin-bottom:8px;padding:7px 9px;border:1px dashed #4a3f78;border-radius:7px;background:#17153040}
+.sim-impact-illustrative summary{cursor:pointer;color:#d7d0f5;font-weight:700;font-size:10.5px}
+.sim-impact-illustrative ul{margin:6px 0 4px;padding-left:16px;color:#b7c3c7;font-size:10.5px}
+.sim-impact-illustrative p{color:#98a6ab;font-size:10px}
+.sim-impact-tip{color:#7f969d;font-size:10px}
+
+/* Detail view */
+.sim-link-button{display:inline-flex;align-items:center;gap:4px;padding:4px 0;border:0;background:none;color:#7fe3bd;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.sim-link-button:hover{color:#c8ffe9;text-decoration:underline}
+.sim-impact-back{margin-bottom:6px}
+.sim-impact-title{display:flex;gap:9px;align-items:center;margin-bottom:8px}
+.sim-impact-title small{display:block;color:#8ea4a9;font-size:10px}
+.sim-impact-title h3{font-size:14px;outline:none}
+.sim-impact-title h3:focus-visible{outline:2px solid #9ef0cb;outline-offset:2px}
+.sim-impact-status{display:flex;gap:6px;align-items:baseline;margin-bottom:8px!important;color:#b5c9c8;font-size:10.5px}
+.sim-impact-status .sim-tier{flex:none}
+.sim-impact-lead{margin-bottom:10px!important;color:#e2eeeb;font-size:11.5px;line-height:1.5}
+.sim-impact-section{margin:0 0 10px;padding-top:8px;border-top:1px solid #23333c}
+.sim-impact-section h4{display:flex;align-items:center;gap:6px;margin:0 0 6px;color:#b9c9cb;font-size:10px;letter-spacing:.7px;text-transform:uppercase}
+.sim-impact-section ul{display:grid;gap:3px;margin:0;padding-left:16px;color:#cfdedb}
+.sim-impact-section p{color:#cfdedb}
+.sim-impact-limits ul{color:#e9cf9f}
+.sim-impact-limits h4{color:#e2a94f}
+.sim-impact-hold{margin-top:6px!important;color:#f3d29c!important;font-size:10.5px}
+.sim-impact-facts{display:grid;gap:5px;margin:0}
+.sim-impact-facts div{padding:6px 8px;border:1px solid #23333c;border-radius:6px;background:#14212a}
+.sim-impact-facts dt{color:#8aa0a5;font-size:9.5px}
+.sim-impact-facts dd{margin:2px 0 0}
+.sim-impact-facts b{color:#eef8f4;font-size:12px;margin-right:4px}
+.sim-impact-facts small{display:block;margin-top:3px;color:#7f969d;font-size:9.5px}
+.sim-impact-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sim-impact-show{margin-top:2px}
+
+@media(max-width:700px){
+  .sim-impact{top:auto;bottom:8px;left:8px;right:8px;width:auto;max-height:52%}
+  .sim-impact-pill{top:auto;bottom:52px;right:10px}
+  .sim-pin{padding:2px 3px!important;margin-bottom:16px}
+  .sim-pin::after{bottom:-16px;height:15px}
+  .sim-pin .sim-pin-text{display:none!important}
+  .sim-pin-icon{width:22px;height:22px}
+}
+@media(prefers-reduced-motion:reduce){.sim-pin{transition:none}.sim-pin:hover{transform:none}}
+@media(forced-colors:active){.sim-pin,.sim-impact,.sim-impact-pill,.sim-tier{border:1px solid CanvasText}.sim-pin[aria-pressed=true]{outline:2px solid Highlight}}

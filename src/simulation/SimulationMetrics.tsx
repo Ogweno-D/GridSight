@@ -4,6 +4,7 @@ import { MODE_LABELS, type DashboardSettings } from '../lib/dashboard'
 import { PUE } from '../lib/scoring'
 import { BAR_COLOURS } from './palette'
 import { SOURCE_LABELS, formatKw, hourLabel, hourRangeLabel, type SimulationModel } from './model'
+import { buildImpact } from './impact/benefits'
 
 const withUnit = (value:number, unit:string) => `${value.toLocaleString('en-GB')}${unit === '°' ? '' : ' '}${unit}`
 
@@ -44,6 +45,13 @@ function CapacityBar({ model }:{ model:SimulationModel }) {
   </figure>
 }
 
+/** Community Impact opportunities: counts from the impact module, which follows the engine's screen result. */
+function ImpactKpi({ model }:{ model:SimulationModel }) {
+  const { counts, screenPasses } = buildImpact(model)
+  return <Kpi label="Community impact opportunities" value={screenPasses ? `${counts.potential} potential` : `${counts.onHold} on hold`} tag={<Tag kind="derived"/>}
+    note={`${counts.direct} direct (no agreements on record) · ${counts.illustrative} illustrative scene items${screenPasses ? '' : ' · site fails the screen at this load'}`} tone={screenPasses ? undefined : 'warn'}/>
+}
+
 export default function SimulationMetrics({ model, settings }:{ model:SimulationModel; settings:DashboardSettings }) {
   const { site, result } = model
   const confidence = site.confidence
@@ -75,6 +83,7 @@ export default function SimulationMetrics({ model, settings }:{ model:Simulation
       <Kpi label="Requested compute load" value={formatKw(model.itLoadKw)} tag={<Tag kind="input"/>} note={`Facility ${formatKw(model.facilityKw)} incl. PUE ${PUE} (engine)`}/>
       <Kpi label={model.remainingKw >= 0 ? 'Remaining potential surplus' : 'Shortfall'} value={formatKw(Math.abs(model.remainingKw))} tag={<Tag kind="derived"/>} note="Potential surplus − IT load" tone={model.remainingKw < 0 ? 'warn' : undefined}/>
       <Kpi label="Fibre connectivity" value={`${model.fibreKm} km to fibre`} tag={plainTag} note={`Infrastructure score ${model.infrastructureScore.toFixed(0)}/100 (engine)`}/>
+      <ImpactKpi model={model}/>
     </dl>
 
     <CapacityBar model={model}/>

@@ -20,7 +20,7 @@ export function datasetSource(site:Site):SourceKind {
 }
 
 export interface SourceToggles { solar:boolean; hydro:boolean; geothermal:boolean }
-export interface LayerToggles { battery:boolean; community:boolean; labels:boolean }
+export interface LayerToggles { battery:boolean; community:boolean; labels:boolean; /** Community Impact panel, pins and illustrative people. */ impact:boolean }
 
 export interface SimulationInput {
   siteId:string

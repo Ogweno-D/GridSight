@@ -1,5 +1,5 @@
 import './simulation.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LocateFixed, MapPinned, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { sites as datasetSites } from '../data/sites'
 import type { DashboardSettings } from '../lib/dashboard'
@@ -7,12 +7,14 @@ import EnergyInfrastructureScene, { type SceneHandle } from './EnergyInfrastruct
 import SimulationControls from './SimulationControls'
 import SimulationLegend from './SimulationLegend'
 import SimulationMetrics from './SimulationMetrics'
+import CommunityImpact, { selectionHotspot, type ImpactSelection } from './impact/CommunityImpact'
+import { HOTSPOTS, type HotspotId } from './impact/benefits'
 import { SOURCE_LABELS, buildSimulation, formatKw, hourLabel, type LayerToggles, type SimulationModel, type SourceToggles } from './model'
 import { daylight } from './palette'
 import { DASHBOARD_HREF, SIMULATION_HREF } from './route'
 
 const ALL_SOURCES:SourceToggles = { solar:true, hydro:true, geothermal:true }
-const ALL_LAYERS:LayerToggles = { battery:true, community:true, labels:true }
+const ALL_LAYERS:LayerToggles = { battery:true, community:true, labels:true, impact:true }
 
 function usePrefersReducedMotion() {
   const query = '(prefers-reduced-motion: reduce)'
@@ -30,6 +32,7 @@ function describeScene(model:SimulationModel, sources:SourceToggles, layers:Laye
     layers.community ? `Community demand of ${formatKw(model.communityKw)} is served first.` : 'Community buildings are hidden.',
     `Potential surplus ${formatKw(model.surplusKw)}; ${model.remainingKw >= 0 ? `the requested ${formatKw(model.itLoadKw)} reaches the data centre` : `the requested ${formatKw(model.itLoadKw)} exceeds it by ${formatKw(-model.remainingKw)}`}.`,
     layers.battery ? `Battery (illustrative): ${model.illustrative.battery}.` : '',
+    layers.impact ? `Community Impact pins mark ${Object.keys(HOTSPOTS).length} places to explore; benefits are potential or illustrative, with no direct benefits on record.` : '',
     `Fibre: ${model.fibreKm} km to the nearest fibre.`
   ]
   return parts.filter(Boolean).join(' ')
@@ -45,12 +48,24 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
   const [hour, setHour] = useState(12)
   const [sources, setSources] = useState(ALL_SOURCES)
   const [layers, setLayers] = useState(ALL_LAYERS)
+  const [impactSelection, setImpactSelection] = useState<ImpactSelection | null>(null)
+  // The panel starts minimised (pins and a pill stay visible) so it never hides the scene until asked for.
+  const [impactCollapsed, setImpactCollapsed] = useState(true)
+  const stage = useRef<HTMLElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const scene = useRef<SceneHandle>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
   const model = useMemo(() => buildSimulation({ siteId, itLoadKw, hour, sources, settings }), [siteId, itLoadKw, hour, sources, settings])
-  const sceneState = useMemo(() => ({ model, sources, layers, reducedMotion }), [model, sources, layers, reducedMotion])
+  const activeHotspot = selectionHotspot(impactSelection)
+  const sceneState = useMemo(() => ({ model, sources, layers, reducedMotion, impact:{ visible:layers.impact, active:activeHotspot } }), [model, sources, layers, reducedMotion, activeHotspot])
+  // Centres a hotspot in the part of the scene the Community Impact panel leaves visible (beside it, or above the phone sheet).
+  const focusHotspot = useCallback((id:HotspotId) => {
+    const box = stage.current, phone = window.matchMedia('(max-width: 700px)').matches
+    scene.current?.focusOn(id, !box ? undefined : phone ? { x:0, y:box.clientHeight * .22 } : { x:Math.min(348, box.clientWidth - 20) / 2 + 6, y:0 })
+  }, [])
+  // Clicking a pin or building opens its explanation (switching the Community Impact view on if it was off) and brings it into view.
+  const openHotspot = useCallback((id:HotspotId) => { setLayers(current => current.impact ? current : { ...current, impact:true }); setImpactSelection({ kind:'hotspot', id }); setImpactCollapsed(false); focusHotspot(id) }, [focusHotspot])
   const description = describeScene(model, sources, layers)
   const failing = model.result.feasibility.checks.filter(check => !check.passes).map(check => check.label.toLowerCase())
   const announcement = `${model.site.name.split(' ')[0]} at ${formatKw(itLoadKw)}: ${model.result.feasible ? 'passes all hard gates' : `fails the ${failing.join(' and ')} gate${failing.length === 1 ? '' : 's'}`}. ${model.remainingKw >= 0 ? `${formatKw(model.remainingKw)} potential surplus remaining.` : `${formatKw(-model.remainingKw)} shortfall.`}`
@@ -63,7 +78,7 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
   }, [])
 
   const reset = () => {
-    setSiteId(seed.siteId); setItLoadKw(seed.itLoadKw); setHour(12); setSources(ALL_SOURCES); setLayers(ALL_LAYERS)
+    setSiteId(seed.siteId); setItLoadKw(seed.itLoadKw); setHour(12); setSources(ALL_SOURCES); setLayers(ALL_LAYERS); setImpactSelection(null); setImpactCollapsed(true)
     scene.current?.resetView()
   }
 
@@ -79,8 +94,8 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
           siteId={siteId} onSite={setSiteId} itLoadKw={itLoadKw} onLoad={setItLoadKw} hour={hour} onHour={setHour}
           sources={sources} onSources={setSources} layers={layers} onLayers={setLayers} onReset={reset}/>
       </aside>
-      <section className={'sim-stage' + (daylight(hour) < .35 ? ' is-night' : '')} aria-label="3D scene">
-        <EnergyInfrastructureScene ref={scene} state={sceneState} description={description}/>
+      <section ref={stage} className={'sim-stage' + (daylight(hour) < .35 ? ' is-night' : '') + (layers.impact ? ' has-impact' : '')} aria-label="3D scene">
+        <EnergyInfrastructureScene ref={scene} state={sceneState} description={description} onHotspot={openHotspot}/>
         <div className="sim-stage-top">
           <div className="sim-chip"><b>{model.site.name}</b><span className={model.result.feasible ? 'pass' : 'fail'}>{model.result.feasible ? 'Passes screen' : 'Fails a gate'} at {formatKw(itLoadKw)}</span></div>
           <div className="sim-camera" role="toolbar" aria-label="Camera">
@@ -92,6 +107,7 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
           </div>
         </div>
         <SimulationLegend/>
+        {layers.impact && <CommunityImpact model={model} selection={impactSelection} onSelect={setImpactSelection} onShowIn3D={focusHotspot} collapsed={impactCollapsed} onCollapsedChange={setImpactCollapsed}/>}
       </section>
       {/* Focusable so keyboard users can scroll the figures when the panel overflows (it has no controls of its own). */}
       <aside className="sim-panel sim-panel-metrics" aria-label="Live site figures" tabIndex={0}>
