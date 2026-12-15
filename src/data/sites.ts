@@ -1,5 +1,6 @@
 import type { Site } from '../types/site'
-const profiles = {
+/** Hourly modelled generation shapes shared by sites (kW). Exported so views can tell which source a site uses. */
+export const profiles = {
   hydro:[420,410,400,395,400,420,450,480,500,510,520,530,525,510,500,490,475,465,450,440,430,425,420,420],
   solar:[0,0,0,0,0,10,60,150,280,410,500,550,570,540,430,300,130,35,0,0,0,0,0,0],
   geo:[720,715,710,705,710,720,735,745,750,755,760,760,755,750,745,740,735,730,725,720,720,720,720,720]
