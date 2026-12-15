@@ -32,5 +32,5 @@ export function scoreSite(site:Site,targetLoadKw:number,input:Weights,maxPopDens
 
 export const rankSites=(all:Site[],targetLoadKw:number,w:Weights,mode:Mode,maxPopDensity=3500) => all.map(site => {
   const result=scoreSite(site,targetLoadKw,w,maxPopDensity)
-  return {...result,score:mode==='surplus' ? result.score : Number((result.score*(site.modeFit.investment/site.modeFit.surplus)).toFixed(1))}
+  return {...result,score:mode==='surplus' ? result.score : Number((result.score*(site.modeFit.new_investment/site.modeFit.surplus)).toFixed(1))}
 }).sort((a,b)=>Number(b.feasible)-Number(a.feasible)||b.score-a.score)
