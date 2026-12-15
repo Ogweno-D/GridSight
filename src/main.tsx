@@ -1,6 +1,24 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import "leaflet/dist/leaflet.css";
-import "./styles.css";
-import { App } from "./App";
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+import 'leaflet/dist/leaflet.css'
+import './styles.css'
+import { useEffect, useMemo, useState } from 'react'
+import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet'
+import L from 'leaflet'
+import { Activity, MapPinned, SlidersHorizontal } from 'lucide-react'
+import SiteDetailDrawer from './components/SiteDetailDrawer'
+import { sites } from './data/sites'
+import { facilityDemand, PUE, rankSites } from './lib/scoring'
+import type { Mode, Weights } from './types/site'
+
+const initial:Weights={renewable:25,neglect:30,jobs:15,infrastructure:15,topography:15}
+const icon=(colour:string)=>L.divIcon({className:'site-dot',html:`<span style="background:${colour}"></span>`,iconSize:[18,18]})
+function App(){
+  const [target,setTarget]=useState(300); const [maxPopDensity,setMaxPopDensity]=useState(3500); const [weights,setWeights]=useState(initial); const [selected,setSelected]=useState('gitugu'); const [mode,setMode]=useState<Mode>('surplus')
+  const demand=facilityDemand(target)
+  const ranked=useMemo(()=>rankSites(sites,target,weights,mode,maxPopDensity),[target,weights,mode,maxPopDensity])
+  const selectedResult=ranked.find(result=>result.site.id===selected)??ranked[0]
+  const runnerUpSite=ranked[1]
+  useEffect(()=>{ if (!ranked.some(result=>result.site.id===selected)) setSelected(ranked[0]?.site.id ?? '') },[ranked,selected])
+  const update=(key:keyof Weights,value:number)=>setWeights(current=>({...current,[key]:value}))
+  return <main><header><div className="brand"><MapPinned/><div><h1>GridSight <em>AI</em></h1><p>Distributed Clean-Energy AI Inference Matchmaker — Kenya</p></div></div><nav><button className={mode==='surplus'?'active':''} onClick={()=>setMode('surplus')}>Surplus Energy Sites</button><button className={mode==='investment'?'active':''} onClick={()=>setMode('investment')}>New Investment Sites</button></nav><span className="live"><i/> Prototype data confidence</span></header><section className="dashboard"><aside className="controls"><h2><SlidersHorizontal size={17}/> Site analysis</h2><label>Target AI compute load <strong>{target.toLocaleString()} kW</strong><input aria-label="Target compute load" type="range" min="100" max="5000" step="100" value={target} onChange={event=>setTarget(+event.target.value)}/></label><div className="demand">Facility demand <b>{demand.toLocaleString()} kW</b><small>IT load × PUE {PUE}; power gate uses selected IT load</small></div><label>Max Population Density (people/km²) <strong>{maxPopDensity.toLocaleString()} people/km²</strong><input aria-label="Max Population Density (people/km²)" type="range" min="500" max="6000" step="100" value={maxPopDensity} onChange={event=>setMaxPopDensity(+event.target.value)}/><small>Land-buffer screening constraint</small></label><h3>Scoring weights <small>auto-normalised</small></h3>{([['renewable','Renewable surplus & clean mix'],['neglect','Energy need & rationing'],['jobs','Jobs & community co-benefits'],['infrastructure','Fibre & grid infrastructure'],['topography','Terrain, cooling & density']] as [keyof Weights,string][]).map(([key,label])=><label className="weight" key={key}>{label}<b>{weights[key]}%</b><input aria-label={label} type="range" min="0" max="100" value={weights[key]} onChange={event=>update(key,+event.target.value)}/></label>)}<h3>Candidates <small>{mode==='surplus'?'existing energy':'future investment'} lens</small></h3><div className="cards">{ranked.map(result=><button className={'card '+(result.site.id===selectedResult.site.id?'selected':'')} onClick={()=>setSelected(result.site.id)} key={result.site.id}><div><b>{result.site.name}</b><small>{result.site.county} · {result.site.population_density_km2.toLocaleString()} people/km²</small></div><strong>{result.score}</strong><span className={result.feasible?'pass':'fail'}>{result.feasible?'Screened pass':`${result.feasibility.reasons.length} gate issue${result.feasibility.reasons.length===1?'':'s'}`}</span></button>)}</div></aside><section className="map"><div className="map-title"><span><Activity size={16}/> Kenya opportunity map</span><small>OpenTopoMap · click a site</small></div><MapContainer center={[-.5,37.5]} zoom={6} scrollWheelZoom className="leaflet"><TileLayer attribution="&copy; OpenStreetMap contributors, &copy; OpenTopoMap" url="https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png"/>{ranked.map(result=><Marker key={result.site.id} position={[result.site.lat,result.site.lng]} icon={icon(!result.feasible?'#e15f57':result.score>70?'#21c58b':'#e2a94f')} eventHandlers={{click:()=>setSelected(result.site.id)}}><Popup><b>{result.site.name}</b><br/>{result.score}/100 · {result.feasible?'passes screen':result.feasibility.reasons.join(' ')}</Popup></Marker>)}</MapContainer><div className="legend"><span><i className="green"/> Passes screen</span><span><i className="amber"/> Trade-offs</span><span><i className="red"/> Fails gate</span></div></section><SiteDetailDrawer selectedResult={selectedResult} runnerUpSite={runnerUpSite} rankedSites={ranked} targetLoadKw={target} maxPopDensity={maxPopDensity} weights={weights}/></section><footer>Screening tool only — power availability, land, permits and interconnection require independent verification. Confidence labels: Confirmed, Modelled, Pending verification, Illustrative.</footer></main>
+}
+export default App

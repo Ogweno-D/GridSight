@@ -1,15 +1,14 @@
-export type Site = {
-  id: string; name: string; county: string; lat: number; lng: number; elevation_m: number; slope_deg: number;
-  generation_kw: number; surplus_kw: number; fibre_km: number; renewable_pct: number;
-  unserved_grid_score: number; rationing_frequency_score: number; untapped_resource_score: number; local_jobs_potential: number;
-  status: "Confirmed" | "Modelled"; source: string;
-};
-
+import type { Site } from '../types/site'
+const profiles = {
+  hydro:[420,410,400,395,400,420,450,480,500,510,520,530,525,510,500,490,475,465,450,440,430,425,420,420],
+  solar:[0,0,0,0,0,10,60,150,280,410,500,550,570,540,430,300,130,35,0,0,0,0,0,0],
+  geo:[720,715,710,705,710,720,735,745,750,755,760,760,755,750,745,740,735,730,725,720,720,720,720,720]
+}
 export const sites: Site[] = [
-  { id:"gitugu", name:"Gitugu Mini-Grid", county:"Mathioya, Murang'a", lat:-0.6845,lng:36.9321,elevation_m:1680,slope_deg:6,generation_kw:638,surplus_kw:420,fibre_km:4.5,renewable_pct:100,unserved_grid_score:88,rationing_frequency_score:75,untapped_resource_score:92,local_jobs_potential:85,status:"Modelled",source:"Hydro 533 kW supplied; solar ~105 kW awaiting confirmation; surplus modelled." },
-  { id:"ruiru",name:"Ruiru Peri-Urban Hub",county:"Kiambu",lat:-1.147,lng:36.96,elevation_m:1510,slope_deg:4,generation_kw:980,surplus_kw:360,fibre_km:2.2,renewable_pct:62,unserved_grid_score:38,rationing_frequency_score:34,untapped_resource_score:44,local_jobs_potential:78,status:"Modelled",source:"Illustrative screening values—verify supply and interconnection." },
-  { id:"nanyuki",name:"Nanyuki Highland Micro-Grid",county:"Laikipia",lat:0.01,lng:37.07,elevation_m:1940,slope_deg:8,generation_kw:780,surplus_kw:480,fibre_km:8.1,renewable_pct:91,unserved_grid_score:69,rationing_frequency_score:58,untapped_resource_score:73,local_jobs_potential:74,status:"Modelled",source:"Illustrative screening values—verify supply and interconnection." },
-  { id:"lodwar",name:"Lodwar KOSAP Solar Hub",county:"Turkana",lat:3.12,lng:35.6,elevation_m:515,slope_deg:3,generation_kw:1500,surplus_kw:780,fibre_km:31,renewable_pct:96,unserved_grid_score:94,rationing_frequency_score:90,untapped_resource_score:89,local_jobs_potential:91,status:"Modelled",source:"Illustrative screening values; solar variability, fibre and storage need validation." },
-  { id:"kericho",name:"Kericho Small-Hydro & Tea Belt",county:"Kericho",lat:-0.37,lng:35.28,elevation_m:2020,slope_deg:14,generation_kw:1100,surplus_kw:620,fibre_km:9,renewable_pct:89,unserved_grid_score:55,rationing_frequency_score:49,untapped_resource_score:63,local_jobs_potential:82,status:"Modelled",source:"Illustrative screening values; slope exceeds prototype gate." },
-  { id:"olkaria",name:"Olkaria Geothermal Edge Zone",county:"Nakuru",lat:-0.9,lng:36.31,elevation_m:1900,slope_deg:7,generation_kw:2400,surplus_kw:1300,fibre_km:5.8,renewable_pct:93,unserved_grid_score:42,rationing_frequency_score:30,untapped_resource_score:50,local_jobs_potential:68,status:"Modelled",source:"Illustrative screening values—contracted geothermal availability must be confirmed." }
-];
+ {id:'gitugu',name:'Gitugu Mini-Grid',county:"Mathioya, Murang'a",lat:-0.768,lng:36.95,elevation_m:1680,slope_deg:6,population_density_km2:410,generation_kw:638,surplus_kw:420,renewable_pct:96,fibre_km:4.5,community_demand_kw:190,local_jobs_potential:79,unserved_grid_score:68,rationing_frequency_score:60,untapped_resource_score:72,confidence:'Modelled',profile:profiles.hydro,modeFit:{surplus:96,investment:72}},
+ {id:'ruiru',name:'Ruiru Peri-Urban Hub',county:'Kiambu',lat:-1.147,lng:36.96,elevation_m:1510,slope_deg:4,population_density_km2:3800,generation_kw:800,surplus_kw:270,renewable_pct:62,fibre_km:1.2,community_demand_kw:510,local_jobs_potential:92,unserved_grid_score:42,rationing_frequency_score:35,untapped_resource_score:48,confidence:'Illustrative',profile:profiles.solar,modeFit:{surplus:67,investment:88}},
+ {id:'nanyuki',name:'Nanyuki Highland Micro-Grid',county:'Laikipia',lat:0.01,lng:37.07,elevation_m:1940,slope_deg:7,population_density_km2:140,generation_kw:740,surplus_kw:510,renewable_pct:88,fibre_km:6.8,community_demand_kw:210,local_jobs_potential:73,unserved_grid_score:71,rationing_frequency_score:66,untapped_resource_score:70,confidence:'Illustrative',profile:profiles.solar,modeFit:{surplus:88,investment:84}},
+ {id:'lodwar',name:'Lodwar KOSAP Solar Hub',county:'Turkana',lat:3.12,lng:35.6,elevation_m:520,slope_deg:3,population_density_km2:45,generation_kw:1200,surplus_kw:680,renewable_pct:98,fibre_km:22,community_demand_kw:190,local_jobs_potential:86,unserved_grid_score:92,rationing_frequency_score:90,untapped_resource_score:91,confidence:'Pending verification',profile:profiles.solar,modeFit:{surplus:91,investment:91}},
+ {id:'kericho',name:'Kericho Small-Hydro & Tea Belt',county:'Kericho',lat:-0.37,lng:35.28,elevation_m:2020,slope_deg:10,population_density_km2:370,generation_kw:980,surplus_kw:610,renewable_pct:90,fibre_km:8.4,community_demand_kw:320,local_jobs_potential:83,unserved_grid_score:62,rationing_frequency_score:52,untapped_resource_score:65,confidence:'Illustrative',profile:profiles.hydro,modeFit:{surplus:85,investment:76}},
+ {id:'olkaria',name:'Olkaria Geothermal Edge Zone',county:'Nakuru',lat:-0.91,lng:36.31,elevation_m:2050,slope_deg:14,population_density_km2:210,generation_kw:3000,surplus_kw:1400,renewable_pct:99,fibre_km:9.1,community_demand_kw:600,local_jobs_potential:88,unserved_grid_score:40,rationing_frequency_score:30,untapped_resource_score:75,confidence:'Illustrative',profile:profiles.geo,modeFit:{surplus:82,investment:94}}
+]
