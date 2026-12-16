@@ -98,6 +98,31 @@ Community demand is always shown as served first; the data centre is only consid
 
 Module layout (`src/simulation/impact/`): `benefits.ts` (plain-language content, tiers, engine-linked status, click zones; no three.js), `CommunityImpact.tsx` + `impact.css` (panel), `impactLayer.ts` (pins, click picking, highlight ring, illustrative people and traffic), `icons.ts` (pin icons), `impact.test.ts`.
 
+### See GridSight in Action
+
+A guided walkthrough, played inside the same 3D scene, showing how GridSight could be implemented for the selected site. Start it with **See GridSight in Action** at the top left of the scene. It runs on its own, with a short caption and voiceover-ready narration for each step:
+
+1. **Meet the community**: wide view of homes, shops, the school, clinic, market and the existing power plant, with people going about their day.
+2. **Where the energy comes from**: generation flows from the plant to the substation, community demand is served first, and an energy column splits the capacity into community demand, capacity not counted as surplus, and potential surplus. The surplus waits at a possible connection point; nothing is supplied to a data centre yet.
+3. **GridSight at work**: the seven checks drawn on the landscape: energy and demand, the power gate (the requested IT load stands beside the surplus; any shortfall shows in red), population density (hex shading over the settlement against the cap), slope (a slab tilted to the measured angle under the limit), fibre and grid connection, compute fit (a 24-hour ring of covered hours around a blueprint of the facility), and the engine's verdict.
+4. **Building it: a proposed scenario**: site preparation, prefabricated modules lifted in by crane, battery, power connection, fibre and cooling, labelled *Proposed · illustrative*.
+5. **How it runs**: power in, racks switching on (the module count follows the compute demand), cooling and fibre traffic.
+6. **What could change for the community**: potential jobs, local suppliers (a matatu, a food vendor, a contractor's delivery), training, shared fibre or grid upgrades only where agreed, possible energy revenue for the renewable project, and more local trade.
+7. **The complete picture**: a wide view and a summary of the site's figures; for a passing site, **Show before / Show after** compares the landscape with and without the project.
+
+**Controls:** play/pause, previous and next scene, scene dots, replay from the start, a narration-text toggle and **Explore freely**, which returns to the normal view. Dragging the scene or using the zoom/rotate buttons takes over the camera until the next scene; the reset-camera button returns to the story's shot. The card also lets you change the site and compute demand mid-story. The walkthrough follows the engine immediately.
+
+**A failing site is never shown as a deployment.** The engine's verdict picks the story. If the site fails a hard gate, scene 4 becomes *Implementation on hold*: only a red blueprint, the failing gate's overlay, and an engine-backed way forward (**Replay at 400 kW** if a lower load on the slider would pass, **Replay with …** for the best-ranked passing site). Scene 5 explains why nothing can run, for example "420 kW of potential surplus can't power 500 kW". Scene 6 shows the community unchanged and projects no benefits.
+
+What is real and what is not:
+
+- **From the data and engine:** every figure in the captions and summary, the energy column's proportions, the density shading ratio, the slope angles, the covered hours, the verdict, rank and score, the highest passing load and the suggested site (`buildSimulation`, `rankSites`). The script only branches on the engine's result; it never computes a gate.
+- **Illustrative or potential** (tagged in the scene and on the card): construction, buildings and their sizes, module count, people, vehicles, the kiosk and training tent, fibre extensions, energy payments and every benefit. The copy says "could", never "will"; jobs, prices, free electricity and infrastructure are never promised.
+
+Each beat lasts long enough to read its narration aloud (about 165 words a minute). A passing site's walkthrough takes about 3½ minutes; a failing site's is under 3. With reduced motion, beats change in steps with no camera flights or animation. The controls work with keyboard and touch, the current step is announced to screen readers, and on phones the card scrolls while the controls stay pinned. The Community Impact pins and panel step aside during the walkthrough. It adds no dependencies and makes no network requests.
+
+Module layout: `story/script.ts` (pure script: scenes, beats, timing, branches; no three.js), `story/StoryOverlay.tsx` + `story.css` (card and controls), `story/clock.ts`, `story/story.test.ts`; `scene/storyDirector.ts` (camera shots, construction progress, overlays, people and labels for each beat), `scene/analysisOverlays.ts`, `scene/people.ts` and `scene/storyProps.ts`. The existing scene objects gained small hooks: staged construction in `facilities.ts`, `kit.riser`, `EnergyFlow.reveal` and `terrain.setSlopeOverlay`. At full build, explore mode looks unchanged.
+
 ## Screening model
 
 Facility demand is `target IT load × PUE`; PUE is visibly set to the prototype assumption of **1.3**. The hard power screen compares estimated surplus to the selected IT load, alongside a 12° maximum slope and the user-controlled population-density land-buffer cap (default **3,500 people/km²**). Passing sites always rank ahead of failed sites. Renewable, energy-need, jobs, infrastructure and spatial scores are calculated deterministically and combined using the adjustable, automatically normalised weights. The spatial score rewards elevation above 1,500 m and density between 100–1,200 people/km², while penalising slope, congestion above 2,500 people/km², and very sparse communities below 30 people/km².
