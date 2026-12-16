@@ -17,15 +17,27 @@ import { createTerrain } from './terrain'
 import { createVegetation } from './vegetation'
 import type { HotspotId } from '../impact/benefits'
 import { createImpactLayer } from '../impact/impactLayer'
+import { createStoryDirector, type StoryState } from './storyDirector'
 
-export interface SceneState { model:SimulationModel; sources:SourceToggles; layers:LayerToggles; reducedMotion:boolean; impact?:{ visible:boolean; active:HotspotId | null } }
+export interface SceneState {
+  model:SimulationModel; sources:SourceToggles; layers:LayerToggles; reducedMotion:boolean; impact?:{ visible:boolean; active:HotspotId | null }
+  /** "See GridSight in Action" walkthrough; null or absent in explore mode. */
+  story?:StoryState | null
+}
+export interface SceneOptions {
+  onContextLost?:() => void; onHotspot?:(id:HotspotId) => void
+  /** Walkthrough clock: the current scene index and seconds into it (called every frame while the story runs). */
+  onStoryTick?:(index:number, t:number) => void
+  /** Called once when a playing walkthrough scene reaches its end. */
+  onStoryEnd?:(index:number) => void
+}
 export interface EnergyScene { update(state:SceneState):void; zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void; dispose():void }
 
 const HOME = { target:new THREE.Vector3(0, .5, 2), offset:new THREE.Vector3(1, .98, 1.08).normalize().multiplyScalar(140), zoom:1 }
 // Leaves room above and below the diorama for the site chip, camera toolbar and legend strip.
 const VIEW = { halfWidth:56, halfHeight:41 }
 
-export function createEnergyScene(container:HTMLElement, options:{ onContextLost?:() => void; onHotspot?:(id:HotspotId) => void } = {}):EnergyScene {
+export function createEnergyScene(container:HTMLElement, options:SceneOptions = {}):EnergyScene {
   const small = container.clientWidth < 700
   const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2))
@@ -66,7 +78,9 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   const solar = createSolarFarm(kit), hydro = createHydroPlant(kit), geothermal = createGeothermalPlant(kit)
   const battery = createBatteryStorage(kit), dataCentre = createDataCentre(kit), fibre = createFibreLink(kit)
   const grid = new THREE.Group(); grid.add(createJunction(kit))
-  const line = (parent:THREE.Group, route:keyof typeof LINES) => { const holder = new THREE.Group(); const path = overheadLine(holder, kit, LINES[route]); mergeStatic(holder); parent.add(holder); return path }
+  // Line holders and conductor paths are kept for the walkthrough (construction and revenue flows).
+  const holders:Partial<Record<keyof typeof LINES, THREE.Group>> = {}, paths:Partial<Record<keyof typeof LINES, THREE.Vector3[]>> = {}
+  const line = (parent:THREE.Group, route:keyof typeof LINES) => { const holder = new THREE.Group(); const path = overheadLine(holder, kit, LINES[route]); mergeStatic(holder); parent.add(holder); holders[route] = holder; paths[route] = path; return path }
   const flow = (parent:THREE.Group, path:THREE.Vector3[], colour:string, extra:Partial<ConstructorParameters<typeof EnergyFlow>[1]> = {}) => { const f = new EnergyFlow(path, { colour, ...extra }); parent.add(f.group); return f }
   const flows = {
     hydro:flow(hydro.group, line(hydro.group, 'hydro'), FLOW_COLOURS.generation),
@@ -81,6 +95,19 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   dataCentre.group.add(fibre.group)
   scene.add(terrain.group, vegetation.group, community.group, substation.group, grid, solar.group, hydro.group, geothermal.group, battery.group, dataCentre.group)
   const allFlows = [flows.hydro, flows.solar, flows.geothermal, ...flows.community, flows.potential, flows.supply, flows.battery, flows.fibre]
+
+  // "See GridSight in Action": the walkthrough director drives these same objects while a story is running.
+  const director = createStoryDirector({
+    kit, camera, controls, terrain, community, substation, generation:{ solar, hydro, geothermal }, battery, dataCentre, fibre,
+    flows:{ generation:{ hydro:flows.hydro, solar:flows.solar, geothermal:flows.geothermal }, community:flows.community, potential:flows.potential, supply:flows.supply, battery:flows.battery, fibre:flows.fibre },
+    paths:{ generation:{ hydro:paths.hydro!, solar:paths.solar!, geothermal:paths.geothermal! }, potential:paths.potential!, supply:paths.supply! },
+    lines:{ supply:holders.supply!, battery:holders.battery! },
+    insetFraction:() => { const card = container.parentElement?.querySelector<HTMLElement>('.sim-story'); return card ? Math.min(.6, (card.offsetHeight + 12) / Math.max(1, container.clientHeight)) : 0 }
+  })
+  scene.add(director.group)
+  allFlows.push(...director.flows)
+  // Dragging, scrolling or pinching during the walkthrough hands the camera to the user until the next scene.
+  controls.addEventListener('start', () => { if (state?.story) director.releaseCamera() })
 
   // Set whenever something visible changes; used by the on-demand rendering fallback (quality level 4).
   let dirty = true, lastDrawn = 0
@@ -117,16 +144,24 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   // State from React.
   let state:SceneState | null = null
   let displayHour = 12
+  let storyKey = '', storyT = 0, storyEnded = false
   const update = (next:SceneState) => {
+    const leavingStory = Boolean(state?.story) && !next.story
+    if (!state?.story && next.story) tween = null
     state = next
     dirty = true
+    if (leavingStory) director.clear()
+    if (next.story) {
+      const key = `${next.story.index}:${next.story.restart}`
+      if (key !== storyKey) { storyKey = key; storyT = 0; storyEnded = false }
+    } else storyKey = ''
     const { model, sources, layers } = next
     const short = model.site.name.split(' ')[0]
     solar.group.visible = sources.solar; hydro.group.visible = sources.hydro
     geothermal.group.visible = model.source === 'geothermal' && sources.geothermal
     battery.group.visible = layers.battery; community.group.visible = layers.community
     labels.domElement.style.display = layers.labels ? '' : 'none'
-    impact.setState({ visible:next.impact?.visible ?? false, active:next.impact?.active ?? null, source:model.source, community:layers.community, sources, onHold:!model.result.feasible })
+    impact.setState({ visible:(next.impact?.visible ?? false) && !next.story, active:next.impact?.active ?? null, source:model.source, community:layers.community, sources, onHold:!model.result.feasible })
     const arid = model.site.elevation_m < 1000
     terrain.setClimate(arid ? 'arid' : 'highland'); vegetation.highland.visible = !arid; vegetation.arid.visible = arid
     community.setDensity(model.site.population_density_km2)
@@ -189,7 +224,7 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   let time = 0, frame = 0, last = performance.now()
   const render = (now = performance.now()) => {
     frame = requestAnimationFrame(render)
-    if (quality >= 4 && !dirty && !tween && now - lastDrawn < 1000) return
+    if (quality >= 4 && !dirty && !tween && !state?.story && now - lastDrawn < 1000) return
     dirty = false; lastDrawn = now
     const interval = Math.max(0, now - last) / 1000
     const dt = Math.min(interval, .1); last = now
@@ -205,7 +240,16 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
       hydro.update?.(dt, time, model.source === 'hydro' ? model.illustrative.generation : .6)
       geothermal.update?.(dt, time, model.illustrative.generation)
       battery.update(dt, model.illustrative.battery, animate)
-      dataCentre.update(dt, time, { modules:model.illustrative.modules, load:model.itLoadKw, supply:model.illustrative.supply, shortfall:model.illustrative.shortfall, animate })
+      if (state.story) {
+        // Walkthrough: advance the scene clock (also in reduced motion, where the director shows each beat as a still).
+        const story = state.story, scene = story.plan.scenes[Math.min(story.index, story.plan.scenes.length - 1)]
+        // Story pacing follows real time even on slow devices (frame deltas are capped lower for animation).
+        const step = Math.min(interval, .5)
+        if (story.playing && !storyEnded) storyT = Math.min(scene.duration, storyT + step)
+        director.frame({ story, model, sources:state.sources, t:storyT, dt, step, time, animate })
+        options.onStoryTick?.(story.index, storyT)
+        if (story.playing && !storyEnded && storyT >= scene.duration) { storyEnded = true; options.onStoryEnd?.(story.index) }
+      } else dataCentre.update(dt, time, { modules:model.illustrative.modules, load:model.itLoadKw, supply:model.illustrative.supply, shortfall:model.illustrative.shortfall, animate })
       community.zone.opacity = .08 + .22 * model.illustrative.community
       impact.update(dt, time, animate)
     }
@@ -224,12 +268,14 @@ export function createEnergyScene(container:HTMLElement, options:{ onContextLost
   }
   render()
 
-  const zoomBy = (factor:number) => moveTo(camera.position.clone(), controls.target.clone(), camera.zoom * factor)
+  const zoomBy = (factor:number) => { if (state?.story) director.releaseCamera(); moveTo(camera.position.clone(), controls.target.clone(), camera.zoom * factor) }
   const rotateBy = (radians:number) => {
+    if (state?.story) director.releaseCamera()
     const offset = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), radians)
     moveTo(controls.target.clone().add(offset), controls.target.clone(), camera.zoom)
   }
-  const resetView = () => moveTo(HOME.target.clone().add(HOME.offset), HOME.target.clone(), HOME.zoom)
+  // During the walkthrough "reset camera" returns to the story's current shot; otherwise to the home view.
+  const resetView = () => { if (state?.story) { tween = null; director.resumeCamera(); return } moveTo(HOME.target.clone().add(HOME.offset), HOME.target.clone(), HOME.zoom) }
   /** Glides to a Community Impact hotspot at the current viewing angle. `shift` (px) moves it left/up on screen, clear of the panel. */
   const focusOn = (id:HotspotId, shift = { x:0, y:0 }) => {
     const zoom = Math.max(camera.zoom, 1.9), worldPerPx = (camera.right - camera.left) / zoom / Math.max(1, container.clientWidth)

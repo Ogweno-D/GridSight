@@ -4,9 +4,9 @@ import { createEnergyScene, type EnergyScene, type SceneState } from './scene/cr
 import type { HotspotId } from './impact/benefits'
 
 export interface SceneHandle { zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void }
-interface Props { state:SceneState; description:string; onHotspot?(id:HotspotId):void }
+interface Props { state:SceneState; description:string; onHotspot?(id:HotspotId):void; onStoryTick?(index:number, t:number):void; onStoryEnd?(index:number):void }
 
-function webglAvailable():boolean {
+export function webglAvailable():boolean {
   try {
     const canvas = document.createElement('canvas')
     return Boolean(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')))
@@ -14,7 +14,7 @@ function webglAvailable():boolean {
 }
 
 /** Hosts the three.js scene: creates it on mount, feeds it state, and disposes every GPU resource on unmount. */
-const EnergyInfrastructureScene = forwardRef<SceneHandle, Props>(function EnergyInfrastructureScene({ state, description, onHotspot }, ref) {
+const EnergyInfrastructureScene = forwardRef<SceneHandle, Props>(function EnergyInfrastructureScene({ state, description, onHotspot, onStoryTick, onStoryEnd }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<EnergyScene | null>(null)
   const [status, setStatus] = useState<'ready' | 'unsupported' | 'lost'>(() => webglAvailable() ? 'ready' : 'unsupported')
@@ -22,10 +22,17 @@ const EnergyInfrastructureScene = forwardRef<SceneHandle, Props>(function Energy
   // Read through a ref so a new callback identity never recreates the scene.
   const hotspotHandler = useRef(onHotspot)
   hotspotHandler.current = onHotspot
+  const storyHandlers = useRef({ onStoryTick, onStoryEnd })
+  storyHandlers.current = { onStoryTick, onStoryEnd }
 
   useEffect(() => {
     if (status !== 'ready' || !host.current) return
-    try { scene.current = createEnergyScene(host.current, { onContextLost:() => setStatus('lost'), onHotspot:id => hotspotHandler.current?.(id) }) } catch { setStatus('unsupported'); return }
+    try {
+      scene.current = createEnergyScene(host.current, {
+        onContextLost:() => setStatus('lost'), onHotspot:id => hotspotHandler.current?.(id),
+        onStoryTick:(index, t) => storyHandlers.current.onStoryTick?.(index, t), onStoryEnd:index => storyHandlers.current.onStoryEnd?.(index)
+      })
+    } catch { setStatus('unsupported'); return }
     const created = scene.current
     return () => { created.dispose(); if (scene.current === created) scene.current = null }
   }, [status, attempt])

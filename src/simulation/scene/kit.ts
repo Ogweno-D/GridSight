@@ -63,6 +63,19 @@ export function gableRoof(parent:THREE.Object3D, width:number, depth:number, ris
 }
 export function dynamic<T extends THREE.Object3D>(object:T):T { object.userData.dynamic = true; return object }
 
+/** A construction stage: build into `inner` using world coordinates, merge it, then `rise(p)` grows it up from ground level `y`. */
+export interface Riser { outer:THREE.Group; inner:THREE.Group; rise(progress:number):void }
+export function riser(y:number):Riser {
+  const outer = dynamic(new THREE.Group()), inner = new THREE.Group()
+  outer.position.y = y; inner.position.y = -y; outer.add(inner)
+  const rise = (progress:number) => {
+    const p = Math.max(0, Math.min(1, progress))
+    outer.visible = p > 0
+    outer.scale.y = p >= 1 ? 1 : Math.max(.001, 1 - (1 - p) ** 3)
+  }
+  return { outer, inner, rise }
+}
+
 /** Seeded PRNG so vegetation and settlement layout are identical on every load. */
 export function seeded(seed:number) {
   let a = seed >>> 0

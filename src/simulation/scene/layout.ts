@@ -47,6 +47,22 @@ export const JUNCTION:XZ = [7, 8.4]
 export const FIBRE:XZ[] = [[31.5, 13.2], [35.6, 10.6], [39.2, 7.6], [42.5, 7.4]]
 export const COMMUNITY_HUB:XZ = [-17.6, 9]
 
+/** Story-only spots ("See GridSight in Action"): illustrative props and overlays. Vegetation keeps clear of them. */
+export const STORY = {
+  column:[8.6, -4.6, 14.6, -0.4] as Rect,
+  kiosk:[15.4, 0.8, 20.6, 3.9] as Rect,
+  tent:[-3, 21.2, 4, 27.6] as Rect,
+  apprentices:[8.6, 17.7, 12.4, 19.6] as Rect
+}
+export const COLUMN_AT:XZ = [10.6, -2.4]
+export const KIOSK_AT:XZ = [18, 2.3]
+export const TENT_AT:XZ = [0.5, 24.4]
+/** Possible shared-fibre extensions from the campus to the school and the clinic (story only, never committed). */
+export const FIBRE_EXTENSION = {
+  school:[[19.6, 6.95], [8, 6.85], [-4, 6.8], [-15.2, 6.9], [-18.6, 7.25], [-19.5, 8.2]] as XZ[],
+  clinic:[[-15.2, 6.9], [-15.05, 12], [-15.05, 17.3], [-13.5, 17.3]] as XZ[]
+}
+
 export function insideRect(x:number, z:number, rect:Rect, margin = 0) {
   return x > rect[0] - margin && x < rect[2] + margin && z > rect[1] - margin && z < rect[3] + margin
 }

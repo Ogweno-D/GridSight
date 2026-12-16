@@ -16,6 +16,9 @@ export class EnergyFlow {
   private readonly speed:number
   private readonly bidirectional:boolean
   private readonly baseOpacity:number
+  private readonly tube:THREE.Mesh
+  private readonly tubeIndexCount:number
+  private revealed = 1
   private intensity = 0
   private target = 0
   private direction = 1
@@ -38,7 +41,8 @@ export class EnergyFlow {
       this.texture.repeat.set(this.length / (options.style === 'dashed' ? 1.7 : .9), 1)
     }
     this.tubeMaterial = new THREE.MeshBasicMaterial({ color:options.colour, transparent:true, opacity:0, depthWrite:false, toneMapped:false, alphaMap:this.texture ?? null })
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, Math.round(this.length * 3)), options.tube ?? .09, 6, false), this.tubeMaterial)
+    const tube = this.tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, Math.round(this.length * 3)), options.tube ?? .09, 6, false), this.tubeMaterial)
+    this.tubeIndexCount = tube.geometry.index?.count ?? 0
     tube.renderOrder = 2
     this.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(options.bead ?? .2, 10, 8), new THREE.MeshBasicMaterial({ color:options.colour, toneMapped:false, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false }), this.max)
     this.beads.frustumCulled = false
@@ -49,6 +53,16 @@ export class EnergyFlow {
 
   /** Target intensity 0..1 (0 hides the flow) and direction (1 = along the path, -1 = reverse). */
   set(intensity:number, direction = 1):void { this.target = Math.max(0, Math.min(1, intensity)); this.direction = direction }
+
+  /** Shows only the first `fraction` of the path (a route drawing itself during the walkthrough). 1 = whole path. */
+  reveal(fraction:number):void {
+    const next = Math.max(0, Math.min(1, fraction))
+    if (next === this.revealed) return
+    this.revealed = next
+    // Tube indices run along the path (6 per radial segment per step), so a draw range reveals it from the start.
+    const step = this.tubeIndexCount / Math.max(1, (this.tube.geometry as THREE.TubeGeometry).parameters.tubularSegments)
+    this.tube.geometry.setDrawRange(0, next >= 1 ? Infinity : Math.floor(next * this.tubeIndexCount / step) * step)
+  }
 
   update(dt:number, animate:boolean):void {
     this.intensity += (this.target - this.intensity) * Math.min(1, dt * 3)
@@ -65,6 +79,7 @@ export class EnergyFlow {
       const reverse = this.bidirectional ? i % 2 === 1 : this.direction < 0
       let u = (this.offset + i / count) % 1
       if (reverse) u = 1 - u
+      if (u > this.revealed) { this.matrix.makeScale(0, 0, 0); this.beads.setMatrixAt(i, this.matrix); continue }
       const position = this.lut[Math.round(u * last)]
       const size = Math.min(1, Math.sin(Math.PI * u) * 4) * (.7 + .3 * this.intensity)
       this.matrix.compose(position, this.quaternion, this.scale.setScalar(Math.max(0, size)))

@@ -1,9 +1,9 @@
 import './simulation.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LocateFixed, MapPinned, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { Clapperboard, LocateFixed, MapPinned, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { sites as datasetSites } from '../data/sites'
 import type { DashboardSettings } from '../lib/dashboard'
-import EnergyInfrastructureScene, { type SceneHandle } from './EnergyInfrastructureScene'
+import EnergyInfrastructureScene, { webglAvailable, type SceneHandle } from './EnergyInfrastructureScene'
 import SimulationControls from './SimulationControls'
 import SimulationLegend from './SimulationLegend'
 import SimulationMetrics from './SimulationMetrics'
@@ -12,6 +12,9 @@ import { HOTSPOTS, type HotspotId } from './impact/benefits'
 import { SOURCE_LABELS, buildSimulation, formatKw, hourLabel, type LayerToggles, type SimulationModel, type SourceToggles } from './model'
 import { daylight } from './palette'
 import { DASHBOARD_HREF, SIMULATION_HREF } from './route'
+import StoryOverlay from './story/StoryOverlay'
+import { createStoryClock } from './story/clock'
+import { buildStory } from './story/script'
 
 const ALL_SOURCES:SourceToggles = { solar:true, hydro:true, geothermal:true }
 const ALL_LAYERS:LayerToggles = { battery:true, community:true, labels:true, impact:true }
@@ -39,6 +42,8 @@ function describeScene(model:SimulationModel, sources:SourceToggles, layers:Laye
 }
 
 interface Props { settings:DashboardSettings; initialSiteId:string }
+/** "See GridSight in Action" playback state; `restart` changes whenever a scene is (re)started. */
+interface StoryPlayback { index:number; playing:boolean; restart:number; compare:boolean }
 
 /** The 3D simulation route. Seeded from the dashboard's current settings; never writes back to them. */
 export default function SimulationPage({ settings, initialSiteId }:Props) {
@@ -55,10 +60,18 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
   const reducedMotion = usePrefersReducedMotion()
   const scene = useRef<SceneHandle>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  // "See GridSight in Action" walkthrough (null = free exploration).
+  const [story, setStory] = useState<StoryPlayback | null>(null)
+  const storyCta = useRef<HTMLButtonElement>(null)
+  const restarts = useRef(0), wasStory = useRef(false)
+  const clock = useRef(createStoryClock()).current
+  const canStory = useMemo(webglAvailable, [])
 
   const model = useMemo(() => buildSimulation({ siteId, itLoadKw, hour, sources, settings }), [siteId, itLoadKw, hour, sources, settings])
+  const storyOn = story !== null
+  const plan = useMemo(() => storyOn ? buildStory(model, settings, sources) : null, [storyOn, model, settings, sources])
   const activeHotspot = selectionHotspot(impactSelection)
-  const sceneState = useMemo(() => ({ model, sources, layers, reducedMotion, impact:{ visible:layers.impact, active:activeHotspot } }), [model, sources, layers, reducedMotion, activeHotspot])
+  const sceneState = useMemo(() => ({ model, sources, layers, reducedMotion, impact:{ visible:layers.impact, active:activeHotspot }, story:story && plan ? { plan, ...story } : null }), [model, sources, layers, reducedMotion, activeHotspot, story, plan])
   // Centres a hotspot in the part of the scene the Community Impact panel leaves visible (beside it, or above the phone sheet).
   const focusHotspot = useCallback((id:HotspotId) => {
     const box = stage.current, phone = window.matchMedia('(max-width: 700px)').matches
@@ -66,7 +79,8 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
   }, [])
   // Clicking a pin or building opens its explanation (switching the Community Impact view on if it was off) and brings it into view.
   const openHotspot = useCallback((id:HotspotId) => { setLayers(current => current.impact ? current : { ...current, impact:true }); setImpactSelection({ kind:'hotspot', id }); setImpactCollapsed(false); focusHotspot(id) }, [focusHotspot])
-  const description = describeScene(model, sources, layers)
+  const storyScene = story && plan ? plan.scenes[story.index] : null
+  const description = storyScene ? `See GridSight in Action, scene ${story!.index + 1} of ${plan!.scenes.length}: ${storyScene.title}. ${storyScene.beats.map(b => b.caption).join('. ')}.` : describeScene(model, sources, layers)
   const failing = model.result.feasibility.checks.filter(check => !check.passes).map(check => check.label.toLowerCase())
   const announcement = `${model.site.name.split(' ')[0]} at ${formatKw(itLoadKw)}: ${model.result.feasible ? 'passes all hard gates' : `fails the ${failing.join(' and ')} gate${failing.length === 1 ? '' : 's'}`}. ${model.remainingKw >= 0 ? `${formatKw(model.remainingKw)} potential surplus remaining.` : `${formatKw(-model.remainingKw)} shortfall.`}`
 
@@ -77,7 +91,39 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
     return () => { document.title = previous }
   }, [])
 
+  // Walkthrough controls. The scene reports its clock; React owns which scene plays and whether it is playing.
+  const play = (index:number, playing = true) => { restarts.current++; clock.set({ index, t:0 }); setStory({ index, playing, restart:restarts.current, compare:false }) }
+  const startStory = () => { setHour(12); play(0) }
+  const lastScene = (plan?.scenes.length ?? 7) - 1
+  const onStoryTick = useCallback((index:number, t:number) => clock.set({ index, t }), [clock])
+  const onStoryEnd = useCallback((index:number) => setStory(current => {
+    if (!current || current.index !== index) return current
+    if (index >= 6) return { ...current, playing:false }
+    restarts.current++
+    return { ...current, index:index + 1, restart:restarts.current, compare:false }
+  }), [])
+  const storyActions = {
+    onPlayPause:() => setStory(current => current && { ...current, playing:!current.playing }),
+    onPrev:() => story && play(Math.max(0, story.index - 1), story.playing),
+    onNext:() => story && play(Math.min(lastScene, story.index + 1), story.playing),
+    onGoto:(index:number) => story && play(index, story.playing || story.index === lastScene),
+    onReplay:() => play(0),
+    onExit:() => setStory(null),
+    onCompare:(compare:boolean) => setStory(current => current && { ...current, compare }),
+    onTryLoad:(kw:number) => { setItLoadKw(kw); play(2) },
+    onTrySite:(id:string) => { setSiteId(id); play(0) }
+  }
+  // Leaving the walkthrough returns the camera home (after the scene has left story mode) and focus to its button.
+  useEffect(() => {
+    if (story) { wasStory.current = true; return }
+    if (!wasStory.current) return
+    wasStory.current = false
+    scene.current?.resetView()
+    storyCta.current?.focus({ preventScroll:true })
+  }, [story])
+
   const reset = () => {
+    setStory(null)
     setSiteId(seed.siteId); setItLoadKw(seed.itLoadKw); setHour(12); setSources(ALL_SOURCES); setLayers(ALL_LAYERS); setImpactSelection(null); setImpactCollapsed(true)
     scene.current?.resetView()
   }
@@ -94,10 +140,13 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
           siteId={siteId} onSite={setSiteId} itLoadKw={itLoadKw} onLoad={setItLoadKw} hour={hour} onHour={setHour}
           sources={sources} onSources={setSources} layers={layers} onLayers={setLayers} onReset={reset}/>
       </aside>
-      <section ref={stage} className={'sim-stage' + (daylight(hour) < .35 ? ' is-night' : '') + (layers.impact ? ' has-impact' : '')} aria-label="3D scene">
-        <EnergyInfrastructureScene ref={scene} state={sceneState} description={description} onHotspot={openHotspot}/>
+      <section ref={stage} className={'sim-stage' + (daylight(hour) < .35 ? ' is-night' : '') + (layers.impact && !story ? ' has-impact' : '') + (story ? ' is-story' : '')} aria-label="3D scene">
+        <EnergyInfrastructureScene ref={scene} state={sceneState} description={description} onHotspot={openHotspot} onStoryTick={onStoryTick} onStoryEnd={onStoryEnd}/>
         <div className="sim-stage-top">
-          <div className="sim-chip"><b>{model.site.name}</b><span className={model.result.feasible ? 'pass' : 'fail'}>{model.result.feasible ? 'Passes screen' : 'Fails a gate'} at {formatKw(itLoadKw)}</span></div>
+          <div className="sim-stage-left">
+            <div className="sim-chip"><b>{model.site.name}</b><span className={model.result.feasible ? 'pass' : 'fail'}>{model.result.feasible ? 'Passes screen' : 'Fails a gate'} at {formatKw(itLoadKw)}</span></div>
+            {canStory && !story && <button ref={storyCta} type="button" className="sim-story-cta" onClick={startStory}><Clapperboard size={15} aria-hidden="true"/> See GridSight in Action</button>}
+          </div>
           <div className="sim-camera" role="toolbar" aria-label="Camera">
             <button type="button" onClick={() => scene.current?.zoomBy(1.25)} aria-label="Zoom in" title="Zoom in"><ZoomIn size={16} aria-hidden="true"/></button>
             <button type="button" onClick={() => scene.current?.zoomBy(.8)} aria-label="Zoom out" title="Zoom out"><ZoomOut size={16} aria-hidden="true"/></button>
@@ -107,7 +156,9 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
           </div>
         </div>
         <SimulationLegend/>
-        {layers.impact && <CommunityImpact model={model} selection={impactSelection} onSelect={setImpactSelection} onShowIn3D={focusHotspot} collapsed={impactCollapsed} onCollapsedChange={setImpactCollapsed}/>}
+        {story && plan && <StoryOverlay plan={plan} index={story.index} playing={story.playing} compare={story.compare} reducedMotion={reducedMotion} clock={clock}
+          sites={datasetSites} siteId={siteId} itLoadKw={itLoadKw} onSite={setSiteId} onLoad={setItLoadKw} {...storyActions}/>}
+        {layers.impact && !story && <CommunityImpact model={model} selection={impactSelection} onSelect={setImpactSelection} onShowIn3D={focusHotspot} collapsed={impactCollapsed} onCollapsedChange={setImpactCollapsed}/>}
       </section>
       {/* Focusable so keyboard users can scroll the figures when the panel overflows (it has no controls of its own). */}
       <aside className="sim-panel sim-panel-metrics" aria-label="Live site figures" tabIndex={0}>

@@ -1,11 +1,13 @@
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js'
 
-export interface SceneLabel { object:CSS2DObject; setText(title:string, detail?:string, tone?:'dataset' | 'illustrative' | 'warn' | 'plain'):void }
+/** `pass`, `potential` and `story` are used by the "See GridSight in Action" walkthrough. */
+export type LabelTone = 'dataset' | 'illustrative' | 'warn' | 'plain' | 'pass' | 'potential' | 'story'
+export interface SceneLabel { object:CSS2DObject; setText(title:string, detail?:string, tone?:LabelTone):void }
 
 /** Small HTML label pinned to a 3D point. Decorative for screen readers: the panels carry the same facts. */
-export function sceneLabel(title:string, detail = '', tone:'dataset' | 'illustrative' | 'warn' | 'plain' = 'plain'):SceneLabel {
+export function sceneLabel(title:string, detail = '', tone:LabelTone = 'plain', variant = ''):SceneLabel {
   const element = document.createElement('div')
-  element.className = 'sim-label'
+  element.className = 'sim-label' + (variant ? ` sim-label-${variant}` : '')
   element.setAttribute('aria-hidden', 'true')
   const heading = document.createElement('b'), sub = document.createElement('span')
   element.append(heading, sub)

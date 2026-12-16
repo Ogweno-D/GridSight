@@ -39,7 +39,11 @@ const PALETTES = {
 }
 export type Climate = keyof typeof PALETTES
 
-export interface Terrain { group:THREE.Group; setClimate(climate:Climate):void; water:THREE.Material[]; update(time:number):void }
+export interface Terrain {
+  group:THREE.Group; setClimate(climate:Climate):void; water:THREE.Material[]; update(time:number):void
+  /** Walkthrough only: blends in an illustrative slope shading of the scene's own terrain, graded against `limitDeg`. */
+  setSlopeOverlay(mix:number, limitDeg:number):void
+}
 
 export function createTerrain(kit:Kit):Terrain {
   const group = new THREE.Group()
@@ -109,9 +113,36 @@ export function createTerrain(kit:Kit):Terrain {
   for (const x of [-23.6, -22, -20.4]) box(group, [1.1, .9, 1.1], gate, [x, DAM.crest, DAM.z - .1])
   box(group, [DAM.x1 - DAM.x0, .18, .35], kit.mat('#d9d6cc'), [(DAM.x0 + DAM.x1) / 2, DAM.crest, DAM.z - .55])
 
-  const setClimate = (climate:Climate) => { (geometry.attributes.color as THREE.BufferAttribute).copyArray(colours[climate]).needsUpdate = true }
+  // Slope shading (walkthrough): green where the scene's terrain is gentle, amber towards the limit, red beyond it.
+  // The diorama's relief is illustrative; the slope gate itself uses the site's measured slope from the dataset.
+  let climate:Climate = 'highland', overlayMix = 0, overlayLimit = 0, slopeColours:Float32Array | null = null
+  const slopeRamp = (limitDeg:number) => {
+    const out = new Float32Array(position.count * 3), colour = new THREE.Color()
+    const flat = new THREE.Color('#2fb37a'), near = new THREE.Color('#e7c75a'), steep = new THREE.Color('#e0564d')
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), z = position.getZ(i)
+      const degrees = Math.atan(Math.hypot(heightAt(x + .5, z) - heightAt(x - .5, z), heightAt(x, z + .5) - heightAt(x, z - .5))) * 180 / Math.PI
+      const k = degrees / Math.max(1, limitDeg)
+      colour.copy(k < 1 ? flat : near).lerp(k < 1 ? near : steep, k < 1 ? k * k : Math.min(1, (k - 1) * 2))
+      out.set([colour.r, colour.g, colour.b], i * 3)
+    }
+    return out
+  }
+  const applyColours = () => {
+    const attribute = geometry.attributes.color as THREE.BufferAttribute, base = colours[climate]
+    if (overlayMix <= 0 || !slopeColours) attribute.copyArray(base)
+    else { const target = attribute.array as Float32Array; for (let i = 0; i < base.length; i++) target[i] = base[i] + (slopeColours[i] - base[i]) * overlayMix }
+    attribute.needsUpdate = true
+  }
+  const setClimate = (next:Climate) => { climate = next; applyColours() }
+  const setSlopeOverlay = (mix:number, limitDeg:number) => {
+    const rounded = Math.round(Math.max(0, Math.min(1, mix)) * 40) / 40
+    if (rounded > 0 && limitDeg !== overlayLimit) { slopeColours = slopeRamp(limitDeg); overlayLimit = limitDeg }
+    else if (rounded === overlayMix) return
+    overlayMix = rounded; applyColours()
+  }
   const update = (time:number) => { waterMaterial.emissiveIntensity = .3 + .06 * Math.sin(time * .8) }
-  return { group, setClimate, water:[waterMaterial], update }
+  return { group, setClimate, water:[waterMaterial], update, setSlopeOverlay }
 }
 
 /** A flat strip following a polyline, draped on the given height function. */

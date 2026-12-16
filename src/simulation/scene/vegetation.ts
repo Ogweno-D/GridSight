@@ -1,6 +1,6 @@
 // Vegetation: flat-topped acacia across the savanna, eucalyptus windbreaks and tea rows on the highland plateau.
 import * as THREE from 'three'
-import { DAM, LINES, PADS, ROADS, WORLD, distanceToPolyline, insideRect, type Rect } from './layout'
+import { DAM, LINES, PADS, ROADS, STORY, WORLD, distanceToPolyline, insideRect, type Rect } from './layout'
 import { Kit, cyl, mergeStatic, seeded } from './kit'
 import { groundAt, heightAt, isWater } from './terrain'
 
@@ -10,6 +10,7 @@ export function blocked(x:number, z:number, extra:Rect[] = [], margin = 1.2):boo
   if (x < WORLD.x0 + 1 || x > WORLD.x1 - 1 || z < WORLD.z0 + 1 || z > WORLD.z1 - 1) return true
   if (Object.values(PADS).some(rect => rect !== PADS.community && insideRect(x, z, rect, margin))) return true
   if (extra.some(rect => insideRect(x, z, rect, margin))) return true
+  if (Object.values(STORY).some(rect => insideRect(x, z, rect, margin))) return true
   if (isWater(x, z, .5)) return true
   if (ROADS.some(road => distanceToPolyline(x, z, road.points) < road.width / 2 + margin)) return true
   if (Object.values(LINES).some(line => distanceToPolyline(x, z, line) < .9)) return true
