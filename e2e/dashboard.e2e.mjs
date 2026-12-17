@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+const narrationManifest = JSON.parse(readFileSync(new URL('../src/simulation/audio/narration/manifest.json', import.meta.url), 'utf8'))
 const server = await preview({ logLevel:'silent', preview:{ host:'127.0.0.1', port:4317, strictPort:false } })
 const url = server.resolvedUrls.local[0]
 const origin = new URL(url).origin
@@ -345,7 +346,9 @@ try {
     const goto = async (page, n) => { await page.click(`.sim-story-dots button[aria-label^="Scene ${n}:"]`); await page.waitForTimeout(250) }
     const openSimulation = async (viewport, options) => {
       const view = await open(viewport, options)
-      await view.click('header a.sim-link'); await view.waitForSelector('canvas.sim-canvas', { timeout:20000 }); await view.waitForTimeout(600)
+      // The 3D page prefetches its bundled narration chunk on open; wait for it so later request counts are exact.
+      const narration = view.waitForResponse(response => /\/assets\/narrationData-[\w-]+\.js$/.test(response.url()), { timeout:20000 })
+      await view.click('header a.sim-link'); await view.waitForSelector('canvas.sim-canvas', { timeout:20000 }); await narration; await view.waitForTimeout(600)
       return view
     }
     const page = await openSimulation({ width:1440, height:900 })
@@ -357,6 +360,34 @@ try {
     let s = await story(page)
     check('walkthrough opens on scene 1 with the site’s county', s.scene === 'community' && s.text.includes('Scene 1 of 7') && s.text.includes('Mathioya, Murang\'a'), s.text.slice(0, 200))
     check('focus moves to the walkthrough’s play/pause control', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Pause walkthrough'))
+    // Sound and captions (the CTA click is the user gesture that unlocks audio).
+    check('sound controls appear with the walkthrough (mute, captions, settings)', await page.isVisible('.sim-audio button[aria-label="Mute sound"]') && await page.isVisible('.sim-audio button[aria-label="Captions"][aria-pressed="true"]') && await page.isVisible('.sim-audio button[aria-label="Sound settings"]'))
+    await page.waitForFunction(() => document.querySelector('.sim-audio')?.dataset.status === 'speaking', null, { timeout:6000 }).catch(() => {})
+    check('narration starts playing after the click (status: Narrating)', await page.$eval('.sim-audio', el => el.dataset.status) === 'speaking', await page.$eval('.sim-audio', el => el.dataset.status))
+    // Captions advance with the voice, so accept any part of scene 1's narration (from the bundled manifest).
+    const sceneOneLines = Object.entries(narrationManifest.lines).filter(([id]) => id.startsWith('community.')).map(([, line]) => line.text)
+    const caption = await page.waitForFunction(() => document.querySelector('.sim-captions p')?.innerText.trim() || false, null, { timeout:6000 }).then(handle => handle.jsonValue(), () => '')
+    check('captions show the spoken line, above the story card', caption.length > 0 && sceneOneLines.some(text => text.includes(caption)) && await page.evaluate(() => document.querySelector('.sim-captions p').getBoundingClientRect().bottom <= document.querySelector('.sim-story').getBoundingClientRect().top), caption)
+    await page.click('.sim-audio button[aria-label="Mute sound"]')
+    check('mute: label flips to “Unmute sound” and status says Muted', await page.isVisible('.sim-audio button[aria-label="Unmute sound"]') && await page.$eval('.sim-audio', el => el.dataset.status) === 'muted')
+    // (Between two lines the caption is briefly empty, so wait for the next one.)
+    check('captions keep running while muted', await page.waitForFunction(() => (document.querySelector('.sim-captions')?.innerText.trim().length ?? 0) > 0, null, { timeout:6000 }).then(() => true, () => false))
+    await page.click('.sim-audio button[aria-label="Unmute sound"]')
+    await page.click('.sim-audio button[aria-label="Captions"]')
+    check('captions can be switched off', (await page.$$('.sim-captions')).length === 0 && await page.isVisible('.sim-audio button[aria-label="Captions"][aria-pressed="false"]'))
+    await page.click('.sim-audio button[aria-label="Captions"]')
+    await page.click('.sim-audio button[aria-label="Sound settings"]')
+    // Read together with the scene on the card: the story keeps playing, so it may have moved past scene 1 by now.
+    const panel = await page.$eval('.sim-audio-panel', el => ({ volume:Boolean(el.querySelector('input[type=range][aria-label="Volume"]')), boxes:[...el.querySelectorAll('label.sim-audio-check')].map(l => l.innerText.trim()), replay:el.querySelector('.sim-audio-replay')?.innerText ?? '', scene:document.querySelector('.sim-story-kicker b')?.textContent ?? '' })).catch(() => null)
+    check('sound settings: volume, narration, music, effects, captions and replay-this-scene', panel && panel.volume && panel.boxes.join('|') === 'Narration|Background music|Sound effects|Captions' && panel.scene.length > 0 && panel.replay.includes(`Replay “${panel.scene}” with narration`), JSON.stringify(panel))
+    await page.keyboard.press('Escape')
+    check('Escape closes sound settings and returns focus to its button', (await page.$$('.sim-audio-panel')).length === 0 && await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Sound settings'))
+    await page.click('button[aria-label="Pause walkthrough"]'); await page.waitForTimeout(300)
+    check('pausing the walkthrough pauses the sound', await page.$eval('.sim-audio', el => el.dataset.status) === 'paused')
+    await page.click('button[aria-label="Play walkthrough"]')
+    // The sound checks take a while in a software-rendered browser; start scene 1 again so the checks below begin where
+    // they would without them.
+    await goto(page, 1)
     check('legend, Community Impact pins and panel step aside during the walkthrough', !(await page.isVisible('.sim-legend')) && !(await page.isVisible('.sim-impact-pill')) && !(await page.$('.sim-impact')) && !(await page.isVisible('.sim-pin')))
     const p0 = await progress(page); await page.waitForTimeout(1200); const p1 = await progress(page)
     check('the story plays on its own (progress advances)', p0 !== p1, `${p0} → ${p1}`)
@@ -394,7 +425,9 @@ try {
     check('“Replay with Gitugu” switches site and restarts the story', s.scene === 'community' && (await page.$eval('.sim-controls select', el => el.value)) === 'gitugu')
     await goto(page, 7); await page.waitForTimeout(2600)
     check('final picture for a passing site shows the facility with the community', (await labelShown(page, 'AI inference data centre')) && (await labelShown(page, 'Community demand')))
-    check('final summary uses engine figures (rank #1 of 6 · 74.3/100)', await page.$eval('.sim-story', el => el.innerText.includes('#1 of 6 · 74.3/100')) || (await page.waitForTimeout(3000), await page.$eval('.sim-story', el => el.innerText.includes('#1 of 6 · 74.3/100'))))
+    // The summary is the scene's second beat; with narration on, the first beat lasts as long as its spoken line.
+    await page.waitForFunction(() => document.querySelector('.sim-story')?.innerText.includes('#1 of 6 · 74.3/100'), null, { timeout:15000 }).catch(() => {})
+    check('final summary uses engine figures (rank #1 of 6 · 74.3/100)', await page.$eval('.sim-story', el => el.innerText.includes('#1 of 6 · 74.3/100')))
     const interactionRequests = requests
     const violations = await page.evaluate(async source => { if (!window.axe) eval(source); const report = await window.axe.run(document, { runOnly:['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }); return report.violations.map(v => `${v.id}: ${v.nodes.length} node(s)`) }, axeSource)
     check('axe-core finds no WCAG 2.1 A/AA issues during the walkthrough', violations.length === 0, violations.join('; '))
@@ -418,6 +451,56 @@ try {
     check('phone: walkthrough card fits inside the scene, leaves room above, no overflow', fits.inside && fits.overflow <= 0 && fits.room > 250, JSON.stringify(fits))
     check('phone: walkthrough controls are touch-sized', targets)
     check('phone: walkthrough has no runtime errors', phone.errors.length === 0, phone.errors.join(' | '))
+    await phone.close()
+  }
+
+  // ── Download 3D Presentation (video export) ──────────────────────────────────────
+  // Quick checks only: the full-length recording and its file are verified by e2e/export.e2e.mjs (npm run test:export).
+  {
+    console.log('\n# Download 3D Presentation')
+    const page = await open({ width:1440, height:900 })
+    await page.click('header a.sim-link'); await page.waitForSelector('canvas.sim-canvas', { timeout:20000 }); await page.waitForTimeout(600)
+    check('header offers “Download 3D Presentation”', await page.isVisible('header button.sim-export-cta:has-text("Download 3D Presentation")'))
+    await page.click('header button.sim-export-cta')
+    await page.waitForSelector('.sim-export-dialog[role=dialog]')
+    const dialog = await page.$eval('.sim-export-dialog', el => ({ text:el.innerText, formats:[...el.querySelectorAll('select option')].map(o => o.textContent), modal:el.getAttribute('aria-modal') }))
+    check('export dialog explains what is recorded and offers recordable formats (WebM VP9 first)', dialog.modal === 'true' && dialog.text.includes('Gitugu Mini-Grid') && dialog.text.includes('300 kW') && dialog.formats[0] === 'WebM (VP9 + Opus)' && /About \d+ min/.test(dialog.text), JSON.stringify(dialog.formats))
+    const axeDialog = await page.evaluate(async source => { if (!window.axe) eval(source); const report = await window.axe.run(document.querySelector('.sim-export-dialog'), { runOnly:['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }); return report.violations.map(v => `${v.id}: ${v.nodes.length} node(s)`) }, axeSource)
+    check('axe-core finds no WCAG 2.1 A/AA issues in the export dialog', axeDialog.length === 0, axeDialog.join('; '))
+    const [vttDownload] = await Promise.all([page.waitForEvent('download'), page.click('.sim-export-dialog button:has-text("Captions only (.vtt)")')])
+    const vtt = readFileSync(await vttDownload.path(), 'utf8')
+    check('captions download is WebVTT for the walkthrough, named for the site and load', /^GridSight-AI-3D-Product-Demo_Gitugu_300kW_\d{4}-\d\d-\d\d\.vtt$/.test(vttDownload.suggestedFilename()) && vtt.startsWith('WEBVTT') && vtt.includes('This story begins with a community') && (vtt.match(/ --> /g) ?? []).length > 40, vttDownload.suggestedFilename())
+    // Start a 720p recording, watch it run, then cancel.
+    await page.check('.sim-export-dialog input[name=sim-export-size] >> nth=1')
+    let downloads = 0
+    page.on('download', () => { downloads++ })
+    // The title card lasts 4 s of the recording, so log every phase the studio shows rather than sampling one moment.
+    await page.evaluate(() => { window.__phases = []; new MutationObserver(() => { const text = document.querySelector('.sim-export-where b')?.textContent; if (text && text !== 'Getting ready' && window.__phases.at(-1) !== text) window.__phases.push(text) }).observe(document.body, { subtree:true, childList:true, characterData:true }) })
+    await page.click('.sim-export-dialog button:has-text("Start recording")')
+    await page.waitForSelector('.sim-export-studio h2:has-text("Recording 3D Presentation")', { timeout:20000 })
+    const studio = await page.$eval('.sim-export-studio', el => ({ canvas:el.querySelector('canvas.sim-export-preview') ? [el.querySelector('canvas').width, el.querySelector('canvas').height] : null, phases:window.__phases.slice() }))
+    check('recording studio previews the 1280×720 frame being recorded, starting with the title card', studio.canvas?.join('×') === '1280×720' && studio.phases[0] === 'Title card', JSON.stringify(studio))
+    const stage = await page.$eval('.sim-stage', el => ({ recording:el.classList.contains('is-recording'), w:el.clientWidth, h:el.clientHeight, canvas:[el.querySelector('canvas.sim-canvas').width, el.querySelector('canvas.sim-canvas').height] }))
+    check('the existing 3D scene renders at a fixed 16:9 size for the recording (no distortion)', stage.recording && stage.w === 896 && stage.h === 504 && stage.canvas.join('×') === '1280×720', JSON.stringify(stage))
+    const v0 = await page.$eval('.sim-export-bar', el => +el.getAttribute('aria-valuenow'))
+    await page.waitForFunction(() => window.__phases.includes('Scene 1 of 7: Meet the community'), null, { timeout:15000 }).catch(() => {})
+    const running = await page.$eval('.sim-export-studio', el => ({ phases:window.__phases.slice(), where:el.querySelector('.sim-export-where').innerText, value:+el.querySelector('.sim-export-bar').getAttribute('aria-valuenow') }))
+    check('recording moves from the title card into scene 1, with progress and time remaining', running.phases[0] === 'Title card' && running.phases[1] === 'Scene 1 of 7: Meet the community' && /left of \d+ min/.test(running.where) && running.value >= v0, JSON.stringify(running))
+    const preview = await page.$eval('canvas.sim-export-preview', canvas => { const ctx = document.createElement('canvas').getContext('2d'); ctx.canvas.width = 64; ctx.canvas.height = 36; ctx.drawImage(canvas, 0, 0, 64, 36); const d = ctx.getImageData(0, 0, 64, 36).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) lit++; return lit })
+    check('recorded frames contain the rendered scene (not a blank canvas)', preview > 200, `${preview} lit samples`)
+    await page.click('.sim-export-studio button:has-text("Cancel")')
+    await page.waitForSelector('.sim-export-dialog', { timeout:10000 })
+    check('cancel stops the recording, saves nothing and says so', downloads === 0 && (await page.$eval('.sim-export-dialog', el => el.innerText)).includes('Recording cancelled. Nothing was saved.'))
+    check('after cancelling, the scene returns to the page layout', await page.$eval('.sim-stage', el => !el.classList.contains('is-recording') && el.clientWidth !== 896))
+    await page.keyboard.press('Escape')
+    check('Escape closes the export dialog', (await page.$$('.sim-export-dialog')).length === 0)
+    check('export: no runtime errors', page.errors.length === 0, page.errors.join(' | '))
+    await page.close()
+
+    const phone = await open({ width:390, height:844 }, { isMobile:true, hasTouch:true, deviceScaleFactor:2 })
+    await phone.click('header a.sim-link'); await phone.waitForSelector('canvas.sim-canvas', { timeout:20000 })
+    const cta = await phone.$eval('header button.sim-export-cta', el => { const r = el.getBoundingClientRect(); return { label:el.getAttribute('aria-label'), w:r.width, h:r.height, inside:r.right <= innerWidth } })
+    check('phone: the download button keeps its accessible name and fits on screen', cta.label === 'Download 3D Presentation' && cta.w >= 24 && cta.h >= 24 && cta.inside, JSON.stringify(cta))
     await phone.close()
   }
 
