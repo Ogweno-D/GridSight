@@ -1,0 +1,271 @@
+{
+  "voice": "Kokoro-82M af_heart (Apache-2.0)",
+  "generator": "kokoro-onnx · Kokoro-82M v1.0 · voice af_heart · speed 1.0",
+  "lines": {
+    "community.arrive": {
+      "text": "This story begins with a community that is already here: families, shops, a school and a clinic.",
+      "file": "community.arrive.mp3",
+      "duration": 5.736
+    },
+    "community.people": {
+      "text": "Every one of them depends on reliable electricity, and their needs always come first.",
+      "file": "community.people.mp3",
+      "duration": 5.064
+    },
+    "community.existing.online": {
+      "text": "Today, a local renewable power plant already supplies their electricity.",
+      "file": "community.existing.online.mp3",
+      "duration": 4.464
+    },
+    "community.existing.offline": {
+      "text": "In this scenario, the local renewable plant is switched off, so nothing is generated.",
+      "file": "community.existing.offline.mp3",
+      "duration": 5.016
+    },
+    "energy.source.solar": {
+      "text": "Solar panels turn sunlight into clean electricity, which flows to a local substation.",
+      "file": "energy.source.solar.mp3",
+      "duration": 5.4
+    },
+    "energy.source.hydro": {
+      "text": "Water flowing through a small hydro plant spins turbines that generate clean electricity.",
+      "file": "energy.source.hydro.mp3",
+      "duration": 5.712
+    },
+    "energy.source.geothermal": {
+      "text": "Steam from deep underground drives turbines that generate clean electricity, day and night.",
+      "file": "energy.source.geothermal.mp3",
+      "duration": 5.352
+    },
+    "energy.source.offline": {
+      "text": "With the plant switched off in this scenario, no clean electricity is generated.",
+      "file": "energy.source.offline.mp3",
+      "duration": 4.536
+    },
+    "energy.served": {
+      "text": "That electricity serves homes, businesses, the school and the clinic first.",
+      "file": "energy.served.mp3",
+      "duration": 4.152
+    },
+    "energy.split": {
+      "text": "Only after community demand and existing commitments are covered can any energy count as potential surplus.",
+      "file": "energy.split.mp3",
+      "duration": 6.912
+    },
+    "energy.surplus": {
+      "text": "That surplus is a possibility, not a guarantee. Nothing is contracted, and nothing has been built.",
+      "file": "energy.surplus.mp3",
+      "duration": 6.12
+    },
+    "analysis.energy": {
+      "text": "Now GridSight goes to work, comparing the clean energy available with what the community needs.",
+      "file": "analysis.energy.mp3",
+      "duration": 5.52
+    },
+    "analysis.power-gate.pass": {
+      "text": "First, energy availability. Is there enough spare energy for the computing load? Here, there is.",
+      "file": "analysis.power-gate.pass.mp3",
+      "duration": 5.616
+    },
+    "analysis.power-gate.fail": {
+      "text": "First, energy availability. Is there enough spare energy for the computing load? Here, there isn’t.",
+      "file": "analysis.power-gate.fail.mp3",
+      "duration": 5.784
+    },
+    "analysis.density.pass": {
+      "text": "Next, population density. There’s room for a safe buffer.",
+      "file": "analysis.density.pass.mp3",
+      "duration": 3.552
+    },
+    "analysis.density.fail": {
+      "text": "Next, population density. It’s too crowded for a safe buffer.",
+      "file": "analysis.density.fail.mp3",
+      "duration": 3.936
+    },
+    "analysis.slope.pass": {
+      "text": "Then the terrain. The ground here is gentle enough to build on safely.",
+      "file": "analysis.slope.pass.mp3",
+      "duration": 3.984
+    },
+    "analysis.slope.fail": {
+      "text": "Then the terrain. The ground here is too steep to build on safely.",
+      "file": "analysis.slope.fail.mp3",
+      "duration": 3.696
+    },
+    "analysis.connectivity": {
+      "text": "GridSight also checks connectivity: how far the site is from fibre-optic internet and the power grid.",
+      "file": "analysis.connectivity.mp3",
+      "duration": 6.336
+    },
+    "analysis.compute": {
+      "text": "It works out how much power the computers, and the cooling they need, would really draw, hour by hour.",
+      "file": "analysis.compute.mp3",
+      "duration": 5.664
+    },
+    "analysis.verdict.viable": {
+      "text": "The result: this site passes every essential check. That’s a screening result, not an engineering approval.",
+      "file": "analysis.verdict.viable.mp3",
+      "duration": 6.336
+    },
+    "analysis.verdict.blocked": {
+      "text": "The result: this site fails an essential check, so GridSight stops here.",
+      "file": "analysis.verdict.blocked.mp3",
+      "duration": 4.272
+    },
+    "build.prepare": {
+      "text": "So how could a small AI data centre be built here? This is a proposed scenario. Nothing exists yet.",
+      "file": "build.prepare.mp3",
+      "duration": 6.504
+    },
+    "build.modules": {
+      "text": "Prefabricated computing modules are lifted into place, sized to the computing load.",
+      "file": "build.modules.mp3",
+      "duration": 4.992
+    },
+    "build.storage": {
+      "text": "Battery storage helps to smooth out the supply.",
+      "file": "build.storage.mp3",
+      "duration": 2.688
+    },
+    "build.power": {
+      "text": "A short power line connects the facility. It can only use surplus energy, after the community is served.",
+      "file": "build.power.mp3",
+      "duration": 6.336
+    },
+    "build.fibre": {
+      "text": "A fibre-optic cable links the facility to the wider internet.",
+      "file": "build.fibre.mp3",
+      "duration": 3.84
+    },
+    "build.cooling": {
+      "text": "And a cooling system keeps the servers at a safe temperature.",
+      "file": "build.cooling.mp3",
+      "duration": 3.432
+    },
+    "build.hold": {
+      "text": "Because this site fails an essential check, GridSight does not recommend building here.",
+      "file": "build.hold.mp3",
+      "duration": 4.92
+    },
+    "build.why.power": {
+      "text": "There isn’t enough spare clean energy for this load.",
+      "file": "build.why.power.mp3",
+      "duration": 2.472
+    },
+    "build.why.density": {
+      "text": "Too many people live here for a safe land buffer.",
+      "file": "build.why.density.mp3",
+      "duration": 2.616
+    },
+    "build.why.slope": {
+      "text": "The ground here is too steep to build on safely.",
+      "file": "build.why.slope.mp3",
+      "duration": 2.544
+    },
+    "build.change.load": {
+      "text": "A smaller computing load would pass here. Try it, and the story will follow.",
+      "file": "build.change.load.mp3",
+      "duration": 4.272
+    },
+    "build.change.site": {
+      "text": "Another site passes at this load. You can replay the story there.",
+      "file": "build.change.site.mp3",
+      "duration": 3.696
+    },
+    "build.change.none": {
+      "text": "No site passes at this load. Try a smaller computing load.",
+      "file": "build.change.none.mp3",
+      "duration": 3.576
+    },
+    "operate.power-in": {
+      "text": "Once running, surplus renewable energy flows into the facility, always after the community is served.",
+      "file": "operate.power-in.mp3",
+      "duration": 6.432
+    },
+    "operate.racks": {
+      "text": "Inside, servers switch on to run AI applications closer to the people who use them.",
+      "file": "operate.racks.mp3",
+      "duration": 5.304
+    },
+    "operate.cooling-on": {
+      "text": "Cooling keeps the equipment running safely.",
+      "file": "operate.cooling-on.mp3",
+      "duration": 2.328
+    },
+    "operate.data": {
+      "text": "Fibre carries requests in, and sends the answers back out.",
+      "file": "operate.data.mp3",
+      "duration": 3.408
+    },
+    "operate.no-power.gates": {
+      "text": "This site fails an essential check, so no facility runs here. It stays a blueprint.",
+      "file": "operate.no-power.gates.mp3",
+      "duration": 4.992
+    },
+    "operate.no-power.power": {
+      "text": "There isn’t enough spare energy, so no servers run here.",
+      "file": "operate.no-power.power.mp3",
+      "duration": 3.072
+    },
+    "operate.community-first": {
+      "text": "The community’s electricity stays first. A data centre never takes priority over homes, schools and clinics.",
+      "file": "operate.community-first.mp3",
+      "duration": 6.672
+    },
+    "benefits.jobs": {
+      "text": "A project like this could create local jobs, in construction, maintenance and operations. None are guaranteed.",
+      "file": "benefits.jobs.mp3",
+      "duration": 7.104
+    },
+    "benefits.business": {
+      "text": "Local suppliers, transport and food vendors could benefit too, if work is sourced locally.",
+      "file": "benefits.business.mp3",
+      "duration": 5.376
+    },
+    "benefits.skills": {
+      "text": "Training could build technical skills in the community, but only if a training partner commits to it.",
+      "file": "benefits.skills.mp3",
+      "duration": 5.472
+    },
+    "benefits.infrastructure": {
+      "text": "Investment in fibre and grid upgrades could also reach schools and clinics, where agreements allow.",
+      "file": "benefits.infrastructure.mp3",
+      "duration": 5.568
+    },
+    "benefits.revenue": {
+      "text": "And a steady customer for surplus energy could help the renewable project stay sustainable. No such agreement exists yet.",
+      "file": "benefits.revenue.mp3",
+      "duration": 7.632
+    },
+    "benefits.activity": {
+      "text": "More activity could reach local shops and markets. These are possibilities to confirm with the community, not results.",
+      "file": "benefits.activity.mp3",
+      "duration": 6.984
+    },
+    "benefits.unchanged": {
+      "text": "With no project here, GridSight does not project any community benefits.",
+      "file": "benefits.unchanged.mp3",
+      "duration": 4.392
+    },
+    "benefits.condition": {
+      "text": "Try another site, or a smaller computing load.",
+      "file": "benefits.condition.mp3",
+      "duration": 2.664
+    },
+    "picture.wide.viable": {
+      "text": "GridSight connects energy intelligence, digital infrastructure investment and community development in one picture.",
+      "file": "picture.wide.viable.mp3",
+      "duration": 6.864
+    },
+    "picture.wide.blocked": {
+      "text": "GridSight shows where clean energy, digital infrastructure and community development could work together, and where they can’t.",
+      "file": "picture.wide.blocked.mp3",
+      "duration": 7.344
+    },
+    "picture.summary": {
+      "text": "Community needs first. Only potential surplus for computing. And a clear label on every figure. That is GridSight AI.",
+      "file": "picture.summary.mp3",
+      "duration": 7.944
+    }
+  }
+}

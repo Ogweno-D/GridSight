@@ -1,0 +1,30 @@
+/* Walkthrough sound controls and captions. */
+.sim-audio{pointer-events:auto;position:relative;display:flex;align-items:center;gap:2px;padding:3px;background:#101a21e8;border:1px solid #2a3941;border-radius:7px}
+.sim-audio>button{min-width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 7px;background:transparent;border:0;border-radius:5px;color:#b9c9cb}
+.sim-audio>button:hover{background:#1c2b34;color:#fff}
+.sim-audio>button:focus-visible{outline:2px solid #9ef0cb;outline-offset:1px}
+.sim-audio>button[aria-pressed=true],.sim-audio>button[aria-expanded=true]{color:#9ef0cb;background:#183028}
+.sim-audio>button:disabled{opacity:.5;cursor:not-allowed}
+.sim-audio-status{display:inline-flex;align-items:center;gap:4px;padding:0 8px 0 0;font-size:11px;font-weight:600;color:#cfe2e0;white-space:nowrap}
+.sim-audio[data-status=locked] .sim-audio-mute,.sim-audio[data-status=off] .sim-audio-mute{color:#f1c37a}
+.sim-audio[data-status=error] .sim-audio-status{color:#f1c37a}
+.sim-audio-bars{color:#4ce0a5;animation:sim-audio-pulse 1s ease-in-out infinite alternate}
+@keyframes sim-audio-pulse{from{opacity:.45}to{opacity:1}}
+.sim-audio-panel{position:absolute;top:calc(100% + 6px);left:0;z-index:6;width:min(290px,calc(100vw - 32px));display:grid;gap:8px;padding:12px;background:#0c161df7;border:1px solid #2b3d46;border-radius:9px;box-shadow:0 12px 30px #000a;color:#e5f0ed;font-size:12px}
+.sim-audio-volume{display:grid;gap:6px;color:#adc0c2;font-size:11px}
+.sim-audio-volume b{float:right;color:#ecf9f3}
+.sim-audio-volume input{width:100%;accent-color:#30ca91}
+.sim-audio-check{display:flex;align-items:center;gap:8px;min-height:24px;color:#d6e6e4}
+.sim-audio-check input{width:16px;height:16px;accent-color:#30ca91}
+.sim-audio-replay{justify-content:flex-start;text-align:left}
+.sim-audio-note{margin:0;color:#8ea3a8;font-size:10px;line-height:1.45}
+
+.sim-captions{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(48% + 16px);z-index:3;width:min(760px,calc(100% - 40px));display:flex;justify-content:center;pointer-events:none}
+.sim-captions p{margin:0;padding:7px 14px;background:#05090cd9;border-radius:7px;color:#fff;font-size:16px;line-height:1.4;font-weight:600;text-align:center;text-shadow:0 1px 2px #000}
+@media(max-width:700px){
+  .sim-audio-status{display:none}
+  .sim-audio>button{min-width:36px;height:36px}
+  .sim-captions p{font-size:13px;padding:5px 10px}
+}
+@media(forced-colors:active){.sim-audio,.sim-audio-panel,.sim-captions p{border:1px solid CanvasText}}
+@media(prefers-reduced-motion:reduce){.sim-audio-bars{animation:none}}
