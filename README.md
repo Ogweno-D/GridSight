@@ -10,6 +10,7 @@ npm run dev
 npm test
 npm run build
 npm run test:e2e   # builds, then runs browser checks (dashboard, assistant, 3D simulation; incl. axe-core accessibility scans)
+npm run test:export  # builds, records the full narrated video in Chrome and inspects the file with ffprobe (~10 min)
 ```
 
 `test:e2e` drives an installed Google Chrome. Set `CHROME_PATH` to use another Chromium binary, or run `npx playwright-core install chromium`. It blocks map tiles and web fonts during the run, so results are deterministic and no data leaves the machine.
@@ -31,6 +32,9 @@ src/chat/               "Ask GridSight" assistant (see below)
 src/simulation/         3D energy-infrastructure simulation at #/simulation (see below)
 src/main.tsx            responsive dashboard composition
 e2e/dashboard.e2e.mjs   browser checks run by `npm run test:e2e`
+e2e/export.e2e.mjs      full-length video export check run by `npm run test:export`
+scripts/narration/      offline narration generator (Kokoro-82M; not used at runtime)
+docs/                   prototype & MVP handover and the MVP feature backlog
 ```
 
 ## Ask GridSight assistant
@@ -100,7 +104,7 @@ Module layout (`src/simulation/impact/`): `benefits.ts` (plain-language content,
 
 ### See GridSight in Action
 
-A guided walkthrough, played inside the same 3D scene, showing how GridSight could be implemented for the selected site. Start it with **See GridSight in Action** at the top left of the scene. It runs on its own, with a short caption and voiceover-ready narration for each step:
+A guided walkthrough, played inside the same 3D scene, showing how GridSight could be implemented for the selected site. Start it with **See GridSight in Action** at the top left of the scene. It runs on its own, with a short caption, spoken narration and subtitles for each step (see *Sound, narration and captions* below):
 
 1. **Meet the community**: wide view of homes, shops, the school, clinic, market and the existing power plant, with people going about their day.
 2. **Where the energy comes from**: generation flows from the plant to the substation, community demand is served first, and an energy column splits the capacity into community demand, capacity not counted as surplus, and potential surplus. The surplus waits at a possible connection point; nothing is supplied to a data centre yet.
@@ -119,9 +123,34 @@ What is real and what is not:
 - **From the data and engine:** every figure in the captions and summary, the energy column's proportions, the density shading ratio, the slope angles, the covered hours, the verdict, rank and score, the highest passing load and the suggested site (`buildSimulation`, `rankSites`). The script only branches on the engine's result; it never computes a gate.
 - **Illustrative or potential** (tagged in the scene and on the card): construction, buildings and their sizes, module count, people, vehicles, the kiosk and training tent, fibre extensions, energy payments and every benefit. The copy says "could", never "will"; jobs, prices, free electricity and infrastructure are never promised.
 
-Each beat lasts long enough to read its narration aloud (about 165 words a minute). A passing site's walkthrough takes about 3½ minutes; a failing site's is under 3. With reduced motion, beats change in steps with no camera flights or animation. The controls work with keyboard and touch, the current step is announced to screen readers, and on phones the card scrolls while the controls stay pinned. The Community Impact pins and panel step aside during the walkthrough. It adds no dependencies and makes no network requests.
+Each beat lasts long enough to read its narration aloud (about 165 words a minute). A passing site's walkthrough takes about 3½ minutes; a failing site's is under 3. With reduced motion, beats change in steps with no camera flights or animation. The controls work with keyboard and touch, the current step is announced to screen readers, and on phones the card scrolls while the controls stay pinned. The Community Impact pins and panel step aside during the walkthrough. It adds no dependencies and makes no network requests (the narration chunk is part of the app and is fetched when the 3D page opens).
 
 Module layout: `story/script.ts` (pure script: scenes, beats, timing, branches; no three.js), `story/StoryOverlay.tsx` + `story.css` (card and controls), `story/clock.ts`, `story/story.test.ts`; `scene/storyDirector.ts` (camera shots, construction progress, overlays, people and labels for each beat), `scene/analysisOverlays.ts`, `scene/people.ts` and `scene/storyProps.ts`. The existing scene objects gained small hooks: staged construction in `facilities.ts`, `kit.riser`, `EnergyFlow.reveal` and `terrain.setSlopeOverlay`. At full build, explore mode looks unchanged.
+
+### Sound, narration and captions
+
+The walkthrough is narrated. The click on **See GridSight in Action** is the gesture browsers require before audio can start, so sound begins with the story and never before.
+
+- **Narration** explains each beat in plain English. It follows the engine's verdict: lines that state an outcome (each gate, the verdict, why nothing is built, the way forward) have a variant per outcome, picked from the same `SimulationModel` and `StoryPlan` the card uses. The voice never reads out figures; the card and captions show them with their provenance tags. Benefit lines always say "could" and name what is not on record ("None are guaranteed", "No such agreement exists yet"). Script: `audio/voiceover.ts`.
+- **Voice**: 53 clips generated offline with the open-weight [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model (Apache-2.0, voice `af_heart`) through `kokoro-onnx` (MIT), loudness-normalised to −18 LUFS. There is no runtime TTS, API or key. The clips are bundled into a lazily loaded app chunk that is decoded locally, so playing them makes no request of its own. To change a line, edit `VOICE_LINES` and regenerate (`scripts/narration/README.md`); a unit test fails if a clip's text no longer matches the script. A recorded human voice can replace the files one for one.
+- **Music and effects** are original and synthesised live with Web Audio (`audio/music.ts`, `audio/ambience.ts`), with no audio files and no licensing questions. A slow D-major pad changes layers by scene. Effects are subtle: wind, water near a hydro plant, a low hum and fans around the facility, construction taps, soft pass/fail tones as each check completes, and a whoosh between scenes. Music sits about 14 dB under the voice and ducks further while it speaks. Everything fades in and out, through a gentle compressor.
+- **Sync**: the story clock is the single source of time. Each tick starts the current beat's line at the matching offset, so pause, resume, unmute mid-beat and scene jumps stay in step. While the voice is audible, a beat whose line is longer than the beat is stretched, shifting later beats (`fitPlanToVoice`); default pacing is unchanged when muted or narration is off.
+- **Controls** (top left during the walkthrough): mute/unmute with a live status (*Narrating*, *Sound on*, *Muted*, *Paused*, *Loading narration…*), **captions** on/off, and **Sound settings**: volume, narration, background music, sound effects, captions and *Replay "…" with narration* (restarts the current scene so picture and voice stay together). Preferences are remembered.
+- **Captions** show the spoken words, timed by the story clock, above the story card. They keep running when muted, so the walkthrough stays understandable without sound. The card's *Narration text* toggle still shows the detailed written narration.
+
+### Download 3D Presentation
+
+**Download 3D Presentation** (in the header) records the same walkthrough as a video for slides, pitches and meetings. It does not use a second animation: it captures the existing scene, story director, engine figures and audio.
+
+- **How it works**: during recording the scene renders at a fixed 16:9 size (896×504 CSS px, with the pixel ratio scaled to the output width, so nothing is stretched), keeps full quality, and calls back after every frame. A compositor (`export/compositor.ts`) draws that WebGL frame onto a 1920×1080 canvas, together with the stage background, the HTML labels redrawn from their on-screen boxes and a caption band. The band shows the scene, the caption, the spoken subtitles and the beat's facts with the same provenance tags as the card (*Dataset · Modelled*, *Engine*, *Illustrative*, *Potential*). Title and end cards carry the honesty notes. `canvas.captureStream(30)` provides the video and the Web Audio engine's `MediaStreamAudioDestinationNode` the sound (tapped before the page's volume and mute, which don't affect the file). `MediaRecorder` encodes both.
+- **Formats** are chosen from what the browser can actually record: WebM VP9+Opus, then VP8+Opus, then one MP4 option labelled with its real codecs: H.264+AAC where the browser can encode AAC, otherwise H.264+Opus (Chrome on Linux has no AAC encoder). Firefox offers only WebM. PowerPoint and Keynote work best with H.264+AAC MP4; if an MP4's codecs are ones slide software often can't play, the finished dialog says so. WebM files get their duration written into the header after recording (`export/webmDuration.ts`), because MediaRecorder leaves it out and some players can't seek without it. If a browser can't record at all, the dialog explains why and offers the captions file and a screen-recording route instead.
+- **While recording**: a live preview of the exact frames, the current scene, percentage, time remaining and **Cancel**. Recording is real time (about 4 minutes for a passing site). If the tab is hidden, recording and story pause together and resume on return. A watchdog stops cleanly if the 3D view stops drawing. The title card, walkthrough and end card all follow one recording clock, and each narration line is scheduled on the audio clock, so picture and voice stay together even on a slow device (where the video simply has fewer frames per second).
+- **When done**: the file downloads automatically as `GridSight-AI-3D-Product-Demo_<Site>_<load>kW_<date>.webm|mp4`. The dialog lists what the browser reads back from the file (resolution, length, video ✓ / audio ✓, size), with **Download again** and **Captions (.vtt)** (WebVTT aligned to the video, also downloadable before recording). Temporary object URLs are revoked.
+- **Options**: format, 1920×1080 or 1280×720, narration, music, effects and burned-in captions. The video always includes camera movement, even if the device prefers reduced motion; the page itself still honours it.
+
+`npm run test:export` records the full video in Chrome and checks the file with ffprobe/ffmpeg: codecs, resolution, duration, frame rate and loudness balance. It also checks sync: the burned-in progress line is compared with frame timestamps, and the speech onsets with the walkthrough's beat schedule.
+
+Module layout: `audio/` (`voiceover.ts` script, variants, timing and captions; `audioEngine.ts` Web Audio graph; `music.ts`, `ambience.ts`; `useStoryAudio.ts`; `AudioControls.tsx`, `StoryCaptions.tsx`; `narration/` clips and manifest), `export/` (`useVideoExport.ts`, `compositor.ts`, `mediaFormats.ts`, `webmDuration.ts`, `ExportDialog.tsx`). The scene gained one optional hook, `setRecording` / `surface` in `createEnergyScene.ts`; without it, explore mode and the walkthrough behave exactly as before.
 
 ## Screening model
 
