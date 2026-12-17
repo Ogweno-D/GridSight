@@ -31,7 +31,26 @@ export interface SceneOptions {
   /** Called once when a playing walkthrough scene reaches its end. */
   onStoryEnd?:(index:number) => void
 }
-export interface EnergyScene { update(state:SceneState):void; zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void; dispose():void }
+/** Video export ("Download 3D Presentation"): render at a fixed output width, keep full quality, follow the wall clock. */
+export interface RecordingOptions {
+  /** Output width in device pixels; the pixel ratio is set so the canvas is this wide (the container fixes the aspect). */
+  width:number
+  /** Share of the frame height covered by the exported caption band; shots are framed above it. */
+  inset:number
+  /** Called after every rendered frame (scene and labels), while the drawing buffer is still valid. */
+  onFrame():void
+  /** Seconds into walkthrough scene `index` that the recording has reached; the story follows this instead of adding
+   *  frame times, so no time is lost however slowly frames arrive. */
+  storyTime(index:number):number
+}
+export interface RecordingSurface { canvas:HTMLCanvasElement; labels:HTMLElement; container:HTMLElement }
+export interface EnergyScene {
+  update(state:SceneState):void; zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void; dispose():void
+  /** Starts (or with null, ends) recording mode for the video export. Explore mode and the walkthrough are unchanged without it. */
+  setRecording(options:RecordingOptions | null):void
+  /** The rendered canvas and label layer, for the exporter's compositor. */
+  surface():RecordingSurface
+}
 
 const HOME = { target:new THREE.Vector3(0, .5, 2), offset:new THREE.Vector3(1, .98, 1.08).normalize().multiplyScalar(140), zoom:1 }
 // Leaves room above and below the diorama for the site chip, camera toolbar and legend strip.
@@ -96,13 +115,19 @@ export function createEnergyScene(container:HTMLElement, options:SceneOptions = 
   scene.add(terrain.group, vegetation.group, community.group, substation.group, grid, solar.group, hydro.group, geothermal.group, battery.group, dataCentre.group)
   const allFlows = [flows.hydro, flows.solar, flows.geothermal, ...flows.community, flows.potential, flows.supply, flows.battery, flows.fibre]
 
+  // Video export (see setRecording below); null in normal use.
+  let recording:RecordingOptions | null = null, pixelRatioBeforeRecording = 0
+
   // "See GridSight in Action": the walkthrough director drives these same objects while a story is running.
   const director = createStoryDirector({
     kit, camera, controls, terrain, community, substation, generation:{ solar, hydro, geothermal }, battery, dataCentre, fibre,
     flows:{ generation:{ hydro:flows.hydro, solar:flows.solar, geothermal:flows.geothermal }, community:flows.community, potential:flows.potential, supply:flows.supply, battery:flows.battery, fibre:flows.fibre },
     paths:{ generation:{ hydro:paths.hydro!, solar:paths.solar!, geothermal:paths.geothermal! }, potential:paths.potential!, supply:paths.supply! },
     lines:{ supply:holders.supply!, battery:holders.battery! },
-    insetFraction:() => { const card = container.parentElement?.querySelector<HTMLElement>('.sim-story'); return card ? Math.min(.6, (card.offsetHeight + 12) / Math.max(1, container.clientHeight)) : 0 }
+    insetFraction:() => {
+      if (recording) return recording.inset
+      const card = container.parentElement?.querySelector<HTMLElement>('.sim-story'); return card ? Math.min(.6, (card.offsetHeight + 12) / Math.max(1, container.clientHeight)) : 0
+    }
   })
   scene.add(director.group)
   allFlows.push(...director.flows)
@@ -123,6 +148,8 @@ export function createEnergyScene(container:HTMLElement, options:SceneOptions = 
     const halfWidth = Math.max(VIEW.halfWidth, VIEW.halfHeight * aspect), halfHeight = halfWidth / aspect
     Object.assign(camera, { left:-halfWidth, right:halfWidth, top:halfHeight, bottom:-halfHeight })
     camera.updateProjectionMatrix()
+    // Recording: scale the drawing buffer to the export width (a small epsilon keeps three's floor() from losing a pixel).
+    if (recording) renderer.setPixelRatio((recording.width + .25) / width)
     renderer.setSize(width, height, false); labels.setSize(width, height); impact.setSize(width, height)
     renderer.domElement.style.width = `${width}px`; renderer.domElement.style.height = `${height}px`
   }
@@ -228,7 +255,8 @@ export function createEnergyScene(container:HTMLElement, options:SceneOptions = 
     dirty = false; lastDrawn = now
     const interval = Math.max(0, now - last) / 1000
     const dt = Math.min(interval, .1); last = now
-    sampleFrame(interval)
+    // Recording keeps full quality: a slow frame mustn't drop resolution or shadows mid-video.
+    if (!recording) sampleFrame(interval)
     const animate = !(state?.reducedMotion)
     if (animate) time += dt
     if (state) {
@@ -243,8 +271,9 @@ export function createEnergyScene(container:HTMLElement, options:SceneOptions = 
       if (state.story) {
         // Walkthrough: advance the scene clock (also in reduced motion, where the director shows each beat as a still).
         const story = state.story, scene = story.plan.scenes[Math.min(story.index, story.plan.scenes.length - 1)]
-        // Story pacing follows real time even on slow devices (frame deltas are capped lower for animation).
-        const step = Math.min(interval, .5)
+        // Story pacing follows real time even on slow devices (frame deltas are capped lower for animation). While
+        // recording it follows the recording's clock exactly, so it never falls behind the recorded narration.
+        const step = recording ? Math.max(0, recording.storyTime(story.index) - storyT) : Math.min(interval, .5)
         if (story.playing && !storyEnded) storyT = Math.min(scene.duration, storyT + step)
         director.frame({ story, model, sources:state.sources, t:storyT, dt, step, time, animate })
         options.onStoryTick?.(story.index, storyT)
@@ -265,8 +294,18 @@ export function createEnergyScene(container:HTMLElement, options:SceneOptions = 
     }
     controls.update()
     renderer.render(scene, camera); labels.render(scene, camera); impact.render(camera)
+    recording?.onFrame()
   }
   render()
+
+  const setRecording = (next:RecordingOptions | null) => {
+    if (next && !recording) pixelRatioBeforeRecording = renderer.getPixelRatio()
+    const wasRecording = Boolean(recording)
+    recording = next
+    if (!next && wasRecording && pixelRatioBeforeRecording) renderer.setPixelRatio(pixelRatioBeforeRecording)
+    resize(); dirty = true
+  }
+  const surface = () => ({ canvas:renderer.domElement, labels:labels.domElement, container })
 
   const zoomBy = (factor:number) => { if (state?.story) director.releaseCamera(); moveTo(camera.position.clone(), controls.target.clone(), camera.zoom * factor) }
   const rotateBy = (radians:number) => {
@@ -295,5 +334,5 @@ export function createEnergyScene(container:HTMLElement, options:SceneOptions = 
     renderer.renderLists.dispose(); renderer.dispose(); renderer.forceContextLoss()
     renderer.domElement.remove(); labels.domElement.remove()
   }
-  return { update, zoomBy, rotateBy, resetView, focusOn, dispose }
+  return { update, zoomBy, rotateBy, resetView, focusOn, dispose, setRecording, surface }
 }

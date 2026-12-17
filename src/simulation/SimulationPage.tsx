@@ -15,6 +15,12 @@ import { DASHBOARD_HREF, SIMULATION_HREF } from './route'
 import StoryOverlay from './story/StoryOverlay'
 import { createStoryClock } from './story/clock'
 import { buildStory } from './story/script'
+import AudioControls from './audio/AudioControls'
+import StoryCaptions from './audio/StoryCaptions'
+import { useAudioPrefs, useStoryAudio } from './audio/useStoryAudio'
+import { fitPlanToVoice, storyTimeline } from './audio/voiceover'
+import ExportDialog, { ExportButton } from './export/ExportDialog'
+import { END_SECONDS, TITLE_SECONDS, useVideoExport, type ExportLive } from './export/useVideoExport'
 
 const ALL_SOURCES:SourceToggles = { solar:true, hydro:true, geothermal:true }
 const ALL_LAYERS:LayerToggles = { battery:true, community:true, labels:true, impact:true }
@@ -69,9 +75,22 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
 
   const model = useMemo(() => buildSimulation({ siteId, itLoadKw, hour, sources, settings }), [siteId, itLoadKw, hour, sources, settings])
   const storyOn = story !== null
-  const plan = useMemo(() => storyOn ? buildStory(model, settings, sources) : null, [storyOn, model, settings, sources])
+  // Narration, music and captions (./audio) and "Download 3D Presentation" (./export) drive this same walkthrough.
+  const exportLive = useRef<ExportLive>(null!)
+  const video = useVideoExport(exportLive)
+  const exporting = video.active
+  const { prefs:audioPrefs, setPrefs:setAudioPrefs, voiceTiming } = useAudioPrefs()
+  const storyPlan = useMemo(() => storyOn ? buildStory(model, settings, sources) : null, [storyOn, model, settings, sources])
+  // While the voice can be heard (or is being recorded), a beat stretches if its spoken line needs longer; otherwise the
+  // walkthrough keeps its own pacing.
+  const paceToVoice = exporting ? exporting.narration : voiceTiming
+  const plan = useMemo(() => storyPlan && paceToVoice ? fitPlanToVoice(storyPlan, model) : storyPlan, [storyPlan, paceToVoice, model])
+  const audioOverride = useMemo(() => exporting && { narration:exporting.narration, music:exporting.music, effects:exporting.effects }, [exporting])
+  const audio = useStoryAudio({ prefs:audioPrefs, plan, model, story, clock, override:audioOverride, recording:Boolean(exporting) })
+  // The exported video always shows camera movement and animation; the page itself still honours reduced motion.
+  const motionReduced = reducedMotion && !exporting
   const activeHotspot = selectionHotspot(impactSelection)
-  const sceneState = useMemo(() => ({ model, sources, layers, reducedMotion, impact:{ visible:layers.impact, active:activeHotspot }, story:story && plan ? { plan, ...story } : null }), [model, sources, layers, reducedMotion, activeHotspot, story, plan])
+  const sceneState = useMemo(() => ({ model, sources, layers, reducedMotion:motionReduced, impact:{ visible:layers.impact, active:activeHotspot }, story:story && plan ? { plan, ...story } : null }), [model, sources, layers, motionReduced, activeHotspot, story, plan])
   // Centres a hotspot in the part of the scene the Community Impact panel leaves visible (beside it, or above the phone sheet).
   const focusHotspot = useCallback((id:HotspotId) => {
     const box = stage.current, phone = window.matchMedia('(max-width: 700px)').matches
@@ -93,7 +112,8 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
 
   // Walkthrough controls. The scene reports its clock; React owns which scene plays and whether it is playing.
   const play = (index:number, playing = true) => { restarts.current++; clock.set({ index, t:0 }); setStory({ index, playing, restart:restarts.current, compare:false }) }
-  const startStory = () => { setHour(12); play(0) }
+  // The click that opens the walkthrough also unlocks sound (browsers only allow audio after a user gesture).
+  const startStory = () => { audio.unlock(); setHour(12); play(0) }
   const lastScene = (plan?.scenes.length ?? 7) - 1
   const onStoryTick = useCallback((index:number, t:number) => clock.set({ index, t }), [clock])
   const onStoryEnd = useCallback((index:number) => setStory(current => {
@@ -113,6 +133,17 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
     onTryLoad:(kw:number) => { setItLoadKw(kw); play(2) },
     onTrySite:(id:string) => { setSiteId(id); play(0) }
   }
+  // The recording always starts the walkthrough at 12:00, so its captions file and length come from that model.
+  const exportModel = useMemo(() => buildSimulation({ siteId, itLoadKw, hour:12, sources, settings }), [siteId, itLoadKw, sources, settings])
+  const planFor = (narration:boolean) => { const base = buildStory(exportModel, settings, sources); return { plan:narration ? fitPlanToVoice(base, exportModel) : base, model:exportModel } }
+  exportLive.current = {
+    scene, engine:audio.engine, unlockAudio:audio.unlock, audioLookahead:audio.lookahead, plan, model, planFor, clock, story,
+    startStory:() => { setHour(12); play(0, false) },
+    setStoryPlaying:(playing:boolean) => setStory(current => current && current.playing !== playing ? { ...current, playing } : current),
+    night:daylight(hour) < .35
+  }
+  // Length of the exported video for the current site and load (title card + walkthrough + end card).
+  const estimateExport = (narration:boolean) => TITLE_SECONDS + storyTimeline(planFor(narration).plan).total + END_SECONDS
   // Leaving the walkthrough returns the camera home (after the scene has left story mode) and focus to its button.
   useEffect(() => {
     if (story) { wasStory.current = true; return }
@@ -132,7 +163,10 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
     <header>
       <div className="brand"><MapPinned/><div><h1>GridSight <em>AI</em></h1><p>Distributed Clean-Energy AI Inference Matchmaker — Kenya</p></div></div>
       <nav className="sim-nav" aria-label="Pages"><a href={DASHBOARD_HREF}>Dashboard</a><a href={SIMULATION_HREF} className="active" aria-current="page">3D Simulation</a></nav>
-      <span className="live"><i/> Conceptual simulation</span>
+      <div className="sim-page-actions">
+        <ExportButton video={video} disabled={!canStory}/>
+        <span className="live"><i/> Conceptual simulation</span>
+      </div>
     </header>
     <main className="sim-layout">
       <aside className="sim-panel sim-panel-controls" aria-label="Simulation controls">
@@ -140,12 +174,13 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
           siteId={siteId} onSite={setSiteId} itLoadKw={itLoadKw} onLoad={setItLoadKw} hour={hour} onHour={setHour}
           sources={sources} onSources={setSources} layers={layers} onLayers={setLayers} onReset={reset}/>
       </aside>
-      <section ref={stage} className={'sim-stage' + (daylight(hour) < .35 ? ' is-night' : '') + (layers.impact && !story ? ' has-impact' : '') + (story ? ' is-story' : '')} aria-label="3D scene">
+      <section ref={stage} className={'sim-stage' + (daylight(hour) < .35 ? ' is-night' : '') + (layers.impact && !story ? ' has-impact' : '') + (story ? ' is-story' : '') + (exporting ? ' is-recording' : '')} aria-label="3D scene">
         <EnergyInfrastructureScene ref={scene} state={sceneState} description={description} onHotspot={openHotspot} onStoryTick={onStoryTick} onStoryEnd={onStoryEnd}/>
         <div className="sim-stage-top">
           <div className="sim-stage-left">
             <div className="sim-chip"><b>{model.site.name}</b><span className={model.result.feasible ? 'pass' : 'fail'}>{model.result.feasible ? 'Passes screen' : 'Fails a gate'} at {formatKw(itLoadKw)}</span></div>
             {canStory && !story && <button ref={storyCta} type="button" className="sim-story-cta" onClick={startStory}><Clapperboard size={15} aria-hidden="true"/> See GridSight in Action</button>}
+            {story && storyScene && <AudioControls prefs={audioPrefs} status={audio.status} sceneTitle={storyScene.title} onPrefs={setAudioPrefs} onUnlock={audio.unlock} onReplayScene={() => play(story.index, true)}/>}
           </div>
           <div className="sim-camera" role="toolbar" aria-label="Camera">
             <button type="button" onClick={() => scene.current?.zoomBy(1.25)} aria-label="Zoom in" title="Zoom in"><ZoomIn size={16} aria-hidden="true"/></button>
@@ -158,6 +193,7 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
         <SimulationLegend/>
         {story && plan && <StoryOverlay plan={plan} index={story.index} playing={story.playing} compare={story.compare} reducedMotion={reducedMotion} clock={clock}
           sites={datasetSites} siteId={siteId} itLoadKw={itLoadKw} onSite={setSiteId} onLoad={setItLoadKw} {...storyActions}/>}
+        {story && plan && audioPrefs.captions && !exporting && <StoryCaptions plan={plan} model={model} clock={clock} index={story.index}/>}
         {layers.impact && !story && <CommunityImpact model={model} selection={impactSelection} onSelect={setImpactSelection} onShowIn3D={focusHotspot} collapsed={impactCollapsed} onCollapsedChange={setImpactCollapsed}/>}
       </section>
       {/* Focusable so keyboard users can scroll the figures when the panel overflows (it has no controls of its own). */}
@@ -166,5 +202,7 @@ export default function SimulationPage({ settings, initialSiteId }:Props) {
       </aside>
       <p className="sim-sr-only" role="status" aria-live="polite">{announcement}</p>
     </main>
+    <ExportDialog video={video} siteName={model.site.name} itLoadKw={itLoadKw} passes={model.result.feasible} estimate={estimateExport}
+      defaults={{ narration:audioPrefs.narration, music:audioPrefs.music, effects:audioPrefs.effects, captions:true }}/>
   </div>
 }

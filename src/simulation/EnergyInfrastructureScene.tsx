@@ -1,9 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { MonitorX, RefreshCcw } from 'lucide-react'
-import { createEnergyScene, type EnergyScene, type SceneState } from './scene/createEnergyScene'
+import { createEnergyScene, type EnergyScene, type RecordingOptions, type RecordingSurface, type SceneState } from './scene/createEnergyScene'
 import type { HotspotId } from './impact/benefits'
 
-export interface SceneHandle { zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void }
+export interface SceneHandle {
+  zoomBy(factor:number):void; rotateBy(radians:number):void; resetView():void; focusOn(id:HotspotId, shift?:{ x:number; y:number }):void
+  /** Video export hooks (see createEnergyScene): recording mode and the rendered canvas/labels. */
+  setRecording(options:RecordingOptions | null):void
+  surface():RecordingSurface | null
+}
 interface Props { state:SceneState; description:string; onHotspot?(id:HotspotId):void; onStoryTick?(index:number, t:number):void; onStoryEnd?(index:number):void }
 
 export function webglAvailable():boolean {
@@ -43,7 +48,9 @@ const EnergyInfrastructureScene = forwardRef<SceneHandle, Props>(function Energy
     zoomBy:factor => scene.current?.zoomBy(factor),
     rotateBy:radians => scene.current?.rotateBy(radians),
     resetView:() => scene.current?.resetView(),
-    focusOn:(id, shift) => scene.current?.focusOn(id, shift)
+    focusOn:(id, shift) => scene.current?.focusOn(id, shift),
+    setRecording:options => scene.current?.setRecording(options),
+    surface:() => scene.current?.surface() ?? null
   }), [])
 
   if (status !== 'ready') return <div className="sim-scene sim-fallback" role="status">

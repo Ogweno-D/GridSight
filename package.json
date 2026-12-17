@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "check": "tsc -b --pretty false",
-    "test:e2e": "npm run build && node e2e/dashboard.e2e.mjs"
+    "test:e2e": "npm run build && node e2e/dashboard.e2e.mjs",
+    "test:export": "npm run build && node e2e/export.e2e.mjs"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.16",

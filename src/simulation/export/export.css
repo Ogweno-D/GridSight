@@ -1,0 +1,59 @@
+/* "Download 3D Presentation": header button, options dialog and recording studio. */
+.sim-export-cta{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #4ce0a5;border-radius:7px;background:#14302a;color:#d9fff0;font-size:11px;font-weight:700;white-space:nowrap}
+.sim-export-cta:hover{background:#1c5a46;color:#fff}
+.sim-export-cta:disabled{opacity:.5;cursor:not-allowed}
+.sim-page-actions{display:flex;align-items:center;gap:12px}
+
+/* While recording, the stage leaves the layout and renders at a fixed 16:9 size under the studio overlay. */
+.sim-stage.is-recording{position:fixed!important;left:0;top:0;width:896px!important;height:504px!important;min-height:0!important;z-index:0;grid-column:auto;order:0}
+.sim-stage.is-recording>:not(.sim-scene){display:none!important}
+
+.sim-export-backdrop,.sim-export-studio{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#04080bcc}
+.sim-export-studio{background:#04080b}
+.sim-export-dialog,.sim-export-studio-inner{width:min(620px,100%);max-height:calc(100vh - 32px);overflow:auto;display:grid;gap:12px;padding:18px 20px;background:#0c161d;border:1px solid #2b3d46;border-radius:12px;box-shadow:0 20px 50px #000c;color:#e5f0ed;font-size:13px;line-height:1.5}
+.sim-export-studio-inner{width:min(1100px,100%)}
+.sim-export-dialog p{margin:0}
+.sim-export-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sim-export-head h2{margin:0;display:flex;align-items:center;gap:9px;font-size:17px}
+.sim-export-head h2:focus{outline:none}
+.sim-export-close{width:32px;height:32px;display:grid;place-items:center;background:transparent;border:1px solid #2b3d46;border-radius:6px;color:#b9c9cb}
+.sim-export-close:hover{color:#fff;background:#1c2b34}
+.sim-export-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sim-export-grid>label{grid-column:1/-1;display:grid;gap:5px;font-size:12px;color:#adc0c2}
+.sim-export-grid select{padding:8px;background:#101c23;border:1px solid #2b3d46;border-radius:6px;color:#e5f0ed}
+.sim-export-grid small{color:#8ea3a8;font-size:11px}
+.sim-export-grid fieldset{margin:0;padding:8px 10px;border:1px solid #2b3d46;border-radius:8px}
+.sim-export-grid legend{padding:0 4px;font-size:11px;color:#adc0c2}
+.sim-export-radio{display:flex;align-items:center;gap:8px;min-height:26px;font-size:12px}
+.sim-export-radio input{width:16px;height:16px;accent-color:#30ca91}
+.sim-export-info{padding:9px 11px;border-radius:7px;background:#12262b;border:1px solid #23474a;color:#bfd9d6;font-size:12px}
+.sim-export-warn{display:grid;gap:6px;padding:9px 11px;border-radius:7px;background:#3b2b1c;border:1px solid #674827;color:#f1c37a;font-size:12px}
+.sim-export-warn p{margin:0}
+.sim-export-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.sim-button-quiet{border-color:#3a4c56;background:transparent;color:#cfe2e0}
+.sim-button-quiet:hover{background:#1c2b34}
+.sim-export-start{border-color:#e15f57;background:#3a1d1b;color:#ffe3e0}
+.sim-export-start:hover{background:#5a2724}
+.sim-export-rec{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff5a4f;box-shadow:0 0 0 3px #ff5a4f33;animation:sim-export-blink 1.2s ease-in-out infinite}
+@keyframes sim-export-blink{50%{opacity:.35}}
+.sim-export-facts{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.sim-export-facts div{min-width:0}
+.sim-export-facts dt{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#7f969c}
+.sim-export-facts dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.sim-export-screen{aspect-ratio:16/9;width:100%;display:grid;place-items:center;background:#0b1218;border:1px solid #2b3d46;border-radius:8px;overflow:hidden;color:#9cb3b7}
+.sim-export-screen span{display:inline-flex;align-items:center;gap:8px}
+.sim-export-preview{width:100%;height:100%;display:block}
+.sim-export-hud{display:grid;gap:6px}
+.sim-export-bar{height:8px;border-radius:4px;background:#1b2a31;overflow:hidden}
+.sim-export-bar span{display:block;height:100%;background:#4ce0a5;transform-origin:left}
+.sim-export-where{margin:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.sim-export-where span{color:#a8bcbf;font-variant-numeric:tabular-nums}
+.sim-export-note{margin:0;color:#8ea3a8;font-size:12px}
+.sim-export-spin{animation:sim-export-turn 1s linear infinite}
+@keyframes sim-export-turn{to{transform:rotate(360deg)}}
+@media(max-width:700px){
+  .sim-export-cta span{display:none}
+  .sim-export-grid,.sim-export-facts{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.sim-export-rec,.sim-export-spin{animation:none}}
+@media(forced-colors:active){.sim-export-dialog,.sim-export-studio-inner,.sim-export-cta{border:1px solid CanvasText}}
